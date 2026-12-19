@@ -11,6 +11,8 @@ export type OfflineState = {
     maskId: boolean;
     numberMultiWinners: boolean;
     sequentialMultiWinners: boolean;
+    congratsText: string;
+    wheelLogo: string;
 };
 
 const DEFAULT_STATE: OfflineState = {
@@ -22,6 +24,8 @@ const DEFAULT_STATE: OfflineState = {
     maskId: false,
     numberMultiWinners: false,
     sequentialMultiWinners: false,
+    congratsText: '',
+    wheelLogo: '',
 };
 
 let channel: BroadcastChannel | null = null;

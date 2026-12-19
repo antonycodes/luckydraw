@@ -8,6 +8,8 @@ import { onCommandChange, onStateChange, onWinnersChange, sendCommand, updateSta
 import { hasOfflineState, loadOfflineState, sendOfflineCommand, subscribeOffline, updateOfflineState } from './offline';
 
 // --- Theme ---
+const DEFAULT_CONGRATS = 'THÀNH VIÊN S-STUDENT';
+const DEFAULT_LOGO = '/Chibi head.png';
 const DEFAULT_BG = 'radial-gradient(ellipse at 50% 35%, #2a0202 0%, #120000 55%, #000000 100%)';
 const CONFETTI_COLORS = ['#ff3b3b', '#ffd166', '#ffffff', '#ff8080'];
 
@@ -134,7 +136,7 @@ const FitText = ({ children, className = '' }: { children: React.ReactNode; clas
     );
 };
 
-const LuckyWheel = ({ isRolling }: { isRolling: boolean }) => {
+const LuckyWheel = ({ isRolling, logo = DEFAULT_LOGO }: { isRolling: boolean; logo?: string }) => {
     const CX = 250, CY = 262, R = 200;
     const wedges = Array.from({ length: 20 }, (_, i) => {
         const a0 = (i / 20) * Math.PI * 2 - Math.PI / 2;
@@ -196,7 +198,7 @@ const LuckyWheel = ({ isRolling }: { isRolling: boolean }) => {
             {/* Mascot hub */}
             <circle cx={CX} cy={CY} r="66" fill="url(#hubFace)" />
             <circle cx={CX} cy={CY} r="58" fill="#ffffff" />
-            <image href="/Chibi head.png" x={CX - 46} y={CY - 46} width="92" height="92" clipPath="url(#hubClip)" preserveAspectRatio="xMidYMid meet" />
+            <image href={logo || DEFAULT_LOGO} x={CX - 46} y={CY - 46} width="92" height="92" clipPath="url(#hubClip)" preserveAspectRatio="xMidYMid meet" />
             <circle cx={CX} cy={CY} r="62" fill="none" stroke="#ff2a2a" strokeWidth="3" filter="url(#neonGlow)" />
 
             {/* Top pointer */}
@@ -304,7 +306,7 @@ const SequentialNumberReel = ({ display, maskId }: { display: SequentialDisplay;
 
 const Stage = ({
     displayId, displayPrevId, displayNextId, displayName, showName, isRolling,
-    showControls = true, onSpin, isSpinning, showModal = false, maskId = false, multiDisplayIds = null, showWinnerOrder = false, sequentialDisplay = null
+    showControls = true, onSpin, isSpinning, wheelLogo = '', showModal = false, maskId = false, multiDisplayIds = null, showWinnerOrder = false, sequentialDisplay = null
 }: any) => {
     const visibleId = maskDisplayIdentifier(displayId, maskId);
     const visiblePrevId = maskDisplayIdentifier(displayPrevId, maskId);
@@ -330,7 +332,7 @@ const Stage = ({
                 </div>
 
                 <div className="relative h-[28vh] md:h-[64vh] aspect-[500/505] max-w-[88vw] shrink-0">
-                    <LuckyWheel isRolling={isRolling} />
+                    <LuckyWheel isRolling={isRolling} logo={wheelLogo || DEFAULT_LOGO} />
                 </div>
             </div>
 
@@ -376,6 +378,8 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
     const [spotlightWinners, setSpotlightWinners] = useState<any[] | null>(null);
     const [maskId, setMaskId] = useState(false);
     const [showWinnerOrder, setShowWinnerOrder] = useState(false);
+    const [congratsText, setCongratsText] = useState('');
+    const [wheelLogo, setWheelLogo] = useState('');
     const spinIntervalRef = useRef<any>(null);
 
     useEffect(() => {
@@ -519,6 +523,8 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             setWinners(state.winners);
             setMaskId(state.maskId);
             setShowWinnerOrder(state.numberMultiWinners);
+            setCongratsText(state.congratsText || '');
+            setWheelLogo(state.wheelLogo || '');
             const unsubscribe = subscribeOffline((message) => {
                 if (message.type === 'state') {
                     const data = message.payload;
@@ -527,6 +533,8 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                     if (data.winners !== undefined) setWinners(data.winners);
                     if (data.maskId !== undefined) setMaskId(data.maskId);
                     if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
+                    if (data.congratsText !== undefined) setCongratsText(data.congratsText);
+                    if (data.wheelLogo !== undefined) setWheelLogo(data.wheelLogo);
                 }
                 if (message.type === 'command') handleCommand(message.payload);
             });
@@ -542,6 +550,8 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                 if (data.prize !== undefined) setPrize(data.prize);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
+                if (data.congratsText !== undefined) setCongratsText(data.congratsText);
+                if (data.wheelLogo !== undefined) setWheelLogo(data.wheelLogo);
             });
             onWinnersChange((w) => setWinners(w));
             onCommandChange(handleCommand);
@@ -572,6 +582,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                     multiDisplayIds={multiDisplayIds}
                     showWinnerOrder={showWinnerOrder}
                     sequentialDisplay={sequentialDisplay}
+                    wheelLogo={wheelLogo}
                 />
             )}
 
@@ -628,7 +639,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                             Xin chúc mừng
                         </div>
                         <FitText className={`font-extrabold text-white uppercase display-text animate-fade-down ${modalWinners.length > 1 ? 'text-[1.95rem] md:text-[3.25rem] mb-1' : 'text-[3.25rem] md:text-[4.88rem] mb-4'}`}>
-                            {modalWinners.length > 1 ? 'THÀNH VIÊN S-STUDENT' : prize.name}
+                            {modalWinners.length > 1 || prize.name === DEFAULT_CONGRATS ? (congratsText.trim() || DEFAULT_CONGRATS) : prize.name}
                         </FitText>
                         {(modalWinners.length > 1 ? modalWinners : [modalData]).map((winner, index) => (
                             <div key={index} className={`w-full ${showWinnerOrder && modalWinners.length > 1 ? 'grid grid-cols-[45px_minmax(0,1fr)] items-center gap-x-4' : 'flex flex-col items-center'}`}>
@@ -660,6 +671,8 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     const [maskId, setMaskId] = useState(false);
     const [showWinnerOrder, setShowWinnerOrder] = useState(false);
     const [removeWinner, setRemoveWinner] = useState(true);
+    const [congratsText, setCongratsText] = useState('');
+    const [wheelLogo, setWheelLogo] = useState('');
     const [winnerCount, setWinnerCount] = useState(1);
     const [spinDuration, setSpinDuration] = useState(10);
     const [bgImage, setBgImage] = useState(DEFAULT_BG);
@@ -724,6 +737,8 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             setMaskId(state.maskId);
             setShowWinnerOrder(state.numberMultiWinners);
             setSequentialMode(state.sequentialMultiWinners);
+            setCongratsText(state.congratsText || '');
+            setWheelLogo(state.wheelLogo || '');
             return subscribeOffline((message) => {
                 if (message.type !== 'state') return;
                 const data = message.payload;
@@ -735,6 +750,8 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
                 if (data.sequentialMultiWinners !== undefined) setSequentialMode(data.sequentialMultiWinners);
+                if (data.congratsText !== undefined) setCongratsText(data.congratsText);
+                if (data.wheelLogo !== undefined) setWheelLogo(data.wheelLogo);
             });
         }
 
@@ -747,6 +764,8 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
                 if (data.sequentialMultiWinners !== undefined) setSequentialMode(data.sequentialMultiWinners);
+                if (data.congratsText !== undefined) setCongratsText(data.congratsText);
+                if (data.wheelLogo !== undefined) setWheelLogo(data.wheelLogo);
             });
         }).catch(() => undefined);
         return () => { active = false; detachListeners(); };
@@ -1152,6 +1171,33 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
         }
     };
 
+    const saveDisplayField = (field: 'congratsText' | 'wheelLogo', value: string) => {
+        if (field === 'congratsText') setCongratsText(value); else setWheelLogo(value);
+        if (offline) updateOfflineState({ [field]: value });
+        else updateStateField(field, value);
+    };
+
+    const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+                const max = 256;
+                const scale = Math.min(1, max / Math.max(img.width, img.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.width * scale));
+                canvas.height = Math.max(1, Math.round(img.height * scale));
+                canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+                saveDisplayField('wheelLogo', canvas.toDataURL('image/png'));
+            };
+            img.src = String(ev.target?.result);
+        };
+        reader.readAsDataURL(file);
+    };
+
     const handleSoundUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             const file = e.target.files[0];
@@ -1439,6 +1485,22 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                     <input id="spin-duration" type="range" min="3" max="10" step="1" value={spinDuration} onChange={e => setSpinDuration(Number(e.target.value))} className="w-full accent-red-600" />
                                     <div className="flex justify-between text-xs text-gray-500"><span>3 giây</span><span>10 giây</span></div>
                                 </div>
+                                <div className="mb-3 rounded-xl border border-gray-200 bg-white px-3 py-3">
+                                    <label htmlFor="congrats-text" className="mb-1 block text-sm font-semibold text-gray-700">Câu chúc mừng</label>
+                                    <input id="congrats-text" type="text" value={congratsText} placeholder={DEFAULT_CONGRATS} onChange={e => saveDisplayField('congratsText', e.target.value)} className="h-9 w-full rounded-lg border border-gray-300 px-3 text-sm uppercase text-gray-800 outline-none focus:border-red-400" />
+                                    <p className="mt-1 text-[10px] italic text-gray-400">Để trống để dùng mặc định "{DEFAULT_CONGRATS}".</p>
+                                    <span className="mb-1 mt-3 block text-sm font-semibold text-gray-700">Logo giữa vòng quay</span>
+                                    <div className="flex items-center gap-2">
+                                        <img src={wheelLogo || DEFAULT_LOGO} alt="Logo" className="h-10 w-10 rounded-full border border-gray-200 bg-white object-contain" />
+                                        <input type="file" id="logoInput" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                                        <label htmlFor="logoInput" className="flex-grow cursor-pointer rounded-full border border-gray-300 bg-white py-2 text-center text-sm font-medium text-gray-700 hover:border-red-300 hover:bg-red-50">
+                                            <i className="fa-solid fa-image mr-1"></i> Đổi logo
+                                        </label>
+                                        <button type="button" onClick={() => saveDisplayField('wheelLogo', '')} disabled={!wheelLogo} className="min-w-[44px] rounded-full border border-gray-300 bg-white px-3 py-2 hover:border-red-300 hover:bg-red-50 disabled:opacity-40" title="Về logo mặc định">
+                                            <i className="fa-solid fa-rotate-left"></i>
+                                        </button>
+                                    </div>
+                                </div>
                                 <div className="relative mb-3">
                                     <input type="file" id="bgInput" accept="image/*" className="hidden" onChange={handleBgUpload} />
                                     <label htmlFor="bgInput" className="cursor-pointer w-full flex items-center justify-center gap-2 bg-white text-gray-700 border border-gray-300 hover:border-red-300 hover:bg-red-50 transition-all py-2 rounded-full text-sm font-medium shadow-sm">
@@ -1656,6 +1718,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                         multiDisplayIds={multiDisplayIds}
                         showWinnerOrder={showWinnerOrder}
                         sequentialDisplay={sequentialDisplay}
+                        wheelLogo={wheelLogo}
                     />
                 </div>
 
@@ -1724,7 +1787,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                             Xin chúc mừng
                         </div>
                         <FitText className={`font-extrabold text-white uppercase display-text animate-fade-down ${modalWinners.length > 1 ? 'text-[1.95rem] md:text-[3.25rem] mb-1' : 'text-[2.44rem] md:text-[4.06rem] mb-2'}`}>
-                            THÀNH VIÊN S-STUDENT
+                            {congratsText.trim() || DEFAULT_CONGRATS}
                         </FitText>
                         {(modalWinners.length > 1 ? modalWinners : [modalData]).map((winner, index) => (
                             <div key={index} className={`w-full ${showWinnerOrder && modalWinners.length > 1 ? 'grid grid-cols-[45px_minmax(0,1fr)] items-center gap-x-4' : `flex flex-col items-center ${modalWinners.length > 1 ? 'gap-1' : ''}`}`}>

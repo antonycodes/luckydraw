@@ -698,6 +698,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     const [theme, setTheme] = useState(DEFAULT_THEME);
     const [themeDraft, setThemeDraft] = useState(DEFAULT_THEME);
     const [themeError, setThemeError] = useState('');
+    const [bgError, setBgError] = useState('');
     useEffect(() => setThemeDraft(theme), [theme]);
     const themeRef = useRef(theme);
     themeRef.current = theme;
@@ -1187,6 +1188,31 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
         }, 300);
     };
 
+    const saveTheme = async (color: string) => {
+        setThemeError('');
+        try {
+            if (offline) updateOfflineState({ theme: color });
+            else await updateStateField('theme', color);
+            setTheme(color);
+            setThemeDraft(color);
+        } catch {
+            setThemeError('Không thể lưu màu giao diện.');
+        }
+    };
+
+    const resetBackground = async () => {
+        setBgError('');
+        try {
+            if (offline) updateOfflineState({ bgImage: DEFAULT_BG });
+            else await updateStateField('bgImage', DEFAULT_BG);
+            setBgImage(DEFAULT_BG);
+            const input = document.getElementById('bgInput') as HTMLInputElement | null;
+            if (input) input.value = '';
+        } catch {
+            setBgError('Không thể khôi phục ảnh nền.');
+        }
+    };
+
     const handleBgUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             const reader = new FileReader();
@@ -1480,7 +1506,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 min-h-0 overflow-visible">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 flex-none overflow-visible">
                         <div className="flex flex-col gap-4 h-auto overflow-visible pr-2">
                             <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
                                 <label className="block text-sm font-semibold text-gray-700 mb-2">1. Cấu hình chung:</label>
@@ -1541,25 +1567,23 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                     <div className="mt-3 flex items-center gap-3 rounded-lg bg-slate-950 p-3" style={{ '--theme': themeDraft } as React.CSSProperties}>
                                         <div aria-hidden="true" className="h-12 w-12 rounded-full border-2" style={{ borderColor: themeDraft, background: `repeating-conic-gradient(${themeDraft} 0deg 30deg, #070c18 30deg 60deg)`, boxShadow: `0 0 12px ${themeDraft}` }} />
                                         <span className="flex-1 text-sm font-bold text-white">Lucky Draw</span>
-                                        <button type="button" className="theme-preview-apply rounded-full px-4 py-2 text-sm font-bold text-white" style={{ backgroundColor: themeDraft }} onClick={async () => {
-                                            setThemeError('');
-                                            try {
-                                                if (offline) updateOfflineState({ theme: themeDraft });
-                                                else await updateStateField('theme', themeDraft);
-                                                setTheme(themeDraft);
-                                            } catch {
-                                                setThemeError('Không thể lưu màu giao diện.');
-                                            }
-                                        }}>Áp dụng</button>
+                                        <button type="button" className="theme-preview-apply rounded-full px-4 py-2 text-sm font-bold text-white" style={{ backgroundColor: themeDraft }} onClick={() => saveTheme(themeDraft)}>Áp dụng</button>
                                     </div>
+                                    <button type="button" onClick={() => saveTheme(DEFAULT_THEME)} className="mt-3 text-sm font-semibold text-gray-600 hover:text-red-700">Khôi phục màu gốc</button>
                                     {themeError && <p role="alert" className="mt-2 text-sm text-red-700">{themeError}</p>}
 
                                 </div>
                                 <div className="relative mb-3">
-                                    <input type="file" id="bgInput" accept="image/*" className="hidden" onChange={handleBgUpload} />
-                                    <label htmlFor="bgInput" className="cursor-pointer w-full flex items-center justify-center gap-2 bg-white text-gray-700 border border-gray-300 hover:border-red-300 hover:bg-red-50 transition-all py-2 rounded-full text-sm font-medium shadow-sm">
-                                        <i className="fa-solid fa-image"></i> Đổi ảnh nền
-                                    </label>
+                                    <div className="flex gap-2">
+                                        <input type="file" id="bgInput" accept="image/*" className="hidden" onChange={handleBgUpload} />
+                                        <label htmlFor="bgInput" className="cursor-pointer min-w-0 flex-1 flex items-center justify-center gap-2 bg-white text-gray-700 border border-gray-300 hover:border-red-300 hover:bg-red-50 transition-all py-2 rounded-full text-sm font-medium shadow-sm">
+                                            <i className="fa-solid fa-image"></i> Đổi ảnh nền
+                                        </label>
+                                        <button type="button" onClick={resetBackground} disabled={bgImage === DEFAULT_BG} aria-label="Khôi phục ảnh nền gốc" title="Khôi phục ảnh nền gốc" className="shrink-0 rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:border-red-300 hover:bg-red-50 disabled:opacity-40">
+                                            Về ảnh gốc
+                                        </button>
+                                    </div>
+                                    {bgError && <p role="alert" className="mt-2 text-sm text-red-700">{bgError}</p>}
                                 </div>
 
                                 <div className="relative pt-2 border-t border-gray-200">

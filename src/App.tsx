@@ -11,19 +11,32 @@ import { hasOfflineState, loadOfflineState, sendOfflineCommand, subscribeOffline
 const DEFAULT_CONGRATS = 'THÀNH VIÊN S-STUDENT';
 const DEFAULT_LOGO = '/Chibi head.png';
 const DEFAULT_BG = 'radial-gradient(ellipse at 50% 35%, #2a0202 0%, #120000 55%, #000000 100%)';
-const CONFETTI_COLORS = ['#ff3b3b', '#ffd166', '#ffffff', '#ff8080'];
+const DEFAULT_THEME = '#dc2626';
+const THEME_PRESETS = [
+    { name: 'Đỏ', color: '#dc2626' },
+    { name: 'Xanh dương', color: '#2563eb' },
+    { name: 'Tím', color: '#9333ea' },
+    { name: 'Vàng', color: '#ca8a04' },
+    { name: 'Xanh lá', color: '#16a34a' },
+];
+const safeTheme = (value: unknown) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : DEFAULT_THEME;
+const themeStyle = (color: string, bgImage: string) => ({
+    '--theme': color,
+    backgroundImage: bgImage === DEFAULT_BG ? 'radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--theme) 20%, black) 0%, color-mix(in srgb, var(--theme) 8%, black) 55%, #000 100%)' : bgImage,
+} as React.CSSProperties);
+const confettiColors = (color: string) => [color, '#ffd166', '#ffffff'];
 
 const SAMPLE_DATA_STR = "20240001, Nguyễn Hoàng Long\n20240002, Trịnh Thu Hà\n20240003, Lý Quốc Bảo\n20240004, Dương Minh Đức\n20240005, Nguyễn Thảo Vy\n20240006, Trần Gia Bảo\n20240007, Lê Phương Anh\n20240008, Phạm Đức Anh\n20240009, Võ Khánh Linh\n20240010, Huỳnh Nhật Minh\n20240011, Đinh Quang Huy\n20240012, Cao Bảo Ngọc\n20240013, Mai Anh Tuấn\n20240014, Tạ Ngọc Mai\n20240015, Ngô Minh Khang\n20240016, Phan Gia Linh\n20240017, Đoàn Quốc Việt\n20240018, Trương Khả Hân\n20240019, Hồ Thanh Phong\n20240020, Vũ Bảo Trâm";
 
 const PAGE_SIZE = 30;
 
 // --- Utils ---
-const triggerModalConfetti = () => {
+const triggerModalConfetti = (color: string) => {
     const duration = 3000;
     const end = Date.now() + duration;
     (function frame() {
-        confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors: CONFETTI_COLORS });
-        confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors: CONFETTI_COLORS });
+        confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors: confettiColors(color) });
+        confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors: confettiColors(color) });
         if (Date.now() < end) requestAnimationFrame(frame);
     }());
 };
@@ -154,8 +167,8 @@ const LuckyWheel = ({ isRolling, logo = DEFAULT_LOGO }: { isRolling: boolean; lo
         <svg viewBox="0 0 500 505" className="w-full h-full" aria-hidden="true">
             <defs>
                 <radialGradient id="hubFace" cx="38%" cy="32%" r="85%">
-                    <stop offset="0%" stopColor="#2a0505" />
-                    <stop offset="100%" stopColor="#0d0101" />
+                    <stop offset="0%" stopColor="color-mix(in srgb, var(--theme) 18%, black)" />
+                    <stop offset="100%" stopColor="color-mix(in srgb, var(--theme) 5%, black)" />
                 </radialGradient>
                 <filter id="neonGlow" x="-60%" y="-60%" width="220%" height="220%">
                     <feGaussianBlur stdDeviation="4" result="blur" />
@@ -177,16 +190,16 @@ const LuckyWheel = ({ isRolling, logo = DEFAULT_LOGO }: { isRolling: boolean; lo
             </defs>
 
             {/* Halo + rim band with bulbs */}
-            <circle cx={CX} cy={CY} r={R + 13} fill="none" stroke="rgba(255,25,25,0.25)" strokeWidth="18" filter="url(#neonGlowWide)" />
-            <circle cx={CX} cy={CY} r={R + 13} fill="none" stroke="#150202" strokeWidth="24" />
-            <circle cx={CX} cy={CY} r={R + 26} fill="none" stroke="#ff1e1e" strokeWidth="2.5" filter="url(#neonGlow)" />
-            <circle cx={CX} cy={CY} r={R + 1} fill="none" stroke="#ff1e1e" strokeWidth="2.5" filter="url(#neonGlow)" />
+            <circle cx={CX} cy={CY} r={R + 13} fill="none" stroke="color-mix(in srgb, var(--theme) 25%, transparent)" strokeWidth="18" filter="url(#neonGlowWide)" />
+            <circle cx={CX} cy={CY} r={R + 13} fill="none" stroke="color-mix(in srgb, var(--theme) 9%, black)" strokeWidth="24" />
+            <circle cx={CX} cy={CY} r={R + 26} fill="none" stroke="var(--theme)" strokeWidth="2.5" filter="url(#neonGlow)" />
+            <circle cx={CX} cy={CY} r={R + 1} fill="none" stroke="var(--theme)" strokeWidth="2.5" filter="url(#neonGlow)" />
 
-            {/* Alternating neon red / near-black wedges */}
-            <circle cx={CX} cy={CY} r={R} fill="#120202" />
+            {/* Alternating colored and dark wedges */}
+            <circle cx={CX} cy={CY} r={R} fill="color-mix(in srgb, var(--theme) 8%, black)" />
             <g className={isRolling ? 'wheel-spinning' : ''} style={{ transformOrigin: `${CX}px ${CY}px` }}>
                 {wedges.map((w, i) => (
-                    <path key={i} d={w.d} fill={w.red ? '#9e1010' : '#1c0505'} />
+                    <path key={i} d={w.d} fill={w.red ? 'color-mix(in srgb, var(--theme) 72%, black)' : 'color-mix(in srgb, var(--theme) 10%, black)'} />
                 ))}
             </g>
 
@@ -199,10 +212,10 @@ const LuckyWheel = ({ isRolling, logo = DEFAULT_LOGO }: { isRolling: boolean; lo
             <circle cx={CX} cy={CY} r="66" fill="url(#hubFace)" />
             <circle cx={CX} cy={CY} r="58" fill="#ffffff" />
             <image href={logo || DEFAULT_LOGO} x={CX - 46} y={CY - 46} width="92" height="92" clipPath="url(#hubClip)" preserveAspectRatio="xMidYMid meet" />
-            <circle cx={CX} cy={CY} r="62" fill="none" stroke="#ff2a2a" strokeWidth="3" filter="url(#neonGlow)" />
+            <circle cx={CX} cy={CY} r="62" fill="none" stroke="var(--theme)" strokeWidth="3" filter="url(#neonGlow)" />
 
             {/* Top pointer */}
-            <polygon points={`${CX - 26},6 ${CX + 26},6 ${CX},56`} fill="#e01818" stroke="#ff5050" strokeWidth="2" filter="url(#neonGlow)" />
+            <polygon points={`${CX - 26},6 ${CX + 26},6 ${CX},56`} fill="var(--theme)" stroke="color-mix(in srgb, var(--theme) 70%, white)" strokeWidth="2" filter="url(#neonGlow)" />
         </svg>
     );
 };
@@ -341,7 +354,7 @@ const Stage = ({
                     <button
                         onClick={onSpin}
                         disabled={isSpinning}
-                        className={`group relative inline-flex items-center justify-center px-10 py-4 font-bold text-white transition-all duration-200 bg-gradient-to-b from-red-500 to-red-700 border border-red-300/60 rounded-full focus:outline-none shadow-[0_0_25px_rgba(255,40,40,0.7)] ${isSpinning ? 'opacity-75 cursor-not-allowed' : 'hover:scale-105 hover:shadow-[0_0_45px_rgba(255,60,60,0.9)]'}`}
+                        className={`theme-spin group relative inline-flex items-center justify-center px-10 py-4 font-bold text-white transition-all duration-200 bg-gradient-to-b from-red-500 to-red-700 border border-red-300/60 rounded-full focus:outline-none shadow-[0_0_25px_rgba(255,40,40,0.7)] ${isSpinning ? 'opacity-75 cursor-not-allowed' : 'hover:scale-105 hover:shadow-[0_0_45px_rgba(255,60,60,0.9)]'}`}
                     >
                         <span className="absolute w-0 h-0 transition-all duration-500 ease-out bg-white rounded-full group-hover:w-80 group-hover:h-80 opacity-10"></span>
                         <span className="relative flex items-center gap-3 text-xl uppercase tracking-wider">
@@ -359,6 +372,9 @@ const Stage = ({
 const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean; sessionId?: string }) => {
     const [sequentialDisplay, setSequentialDisplay] = useState<SequentialDisplay | null>(null);
     const [bgImage, setBgImage] = useState(DEFAULT_BG);
+    const [theme, setTheme] = useState(DEFAULT_THEME);
+    const themeRef = useRef(theme);
+    themeRef.current = theme;
     const [prize, setPrize] = useState({ name: "THÀNH VIÊN S-STUDENT", image: "" });
     const [displayId, setDisplayId] = useState("ARE YOU READY ?");
     const [multiDisplayIds, setMultiDisplayIds] = useState<string[] | null>(null);
@@ -471,7 +487,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                     setSequentialDisplay({ count: payload.count, revealed: payload.winners, activeIndex: null, rollingId: '' });
                     setIsRolling(false);
                     setShowTimer(false);
-                    confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 }, colors: CONFETTI_COLORS });
+                    confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 }, colors: confettiColors(themeRef.current) });
                     break;
                 case 'SPIN_STOP':
                     if (spinIntervalRef.current) { clearInterval(spinIntervalRef.current); spinIntervalRef.current = null; }
@@ -487,14 +503,14 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                 case 'SHOW_NAME':
                     setDisplayName(payload?.name || '');
                     setShowName(true);
-                    confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: CONFETTI_COLORS });
+                    confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: confettiColors(themeRef.current) });
                     break;
                 case 'SHOW_MODAL':
                     setModalData(payload || { id: '', name: '' });
                     setModalWinners(Array.isArray(payload?.winners) ? payload.winners : []);
                     setOverlayState('none');
                     setShowModal(true);
-                    triggerModalConfetti();
+                    triggerModalConfetti(themeRef.current);
                     break;
                 case 'CLOSE_MODAL':
                     setShowModal(false);
@@ -519,6 +535,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
         if (offline) {
             const state = loadOfflineState();
             setBgImage(state.bgImage);
+            setTheme(safeTheme(state.theme));
             setPrize(state.prize);
             setWinners(state.winners);
             setMaskId(state.maskId);
@@ -529,6 +546,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                 if (message.type === 'state') {
                     const data = message.payload;
                     if (data.bgImage !== undefined) setBgImage(data.bgImage);
+                if (data.theme !== undefined) setTheme(safeTheme(data.theme));
                     if (data.prize !== undefined) setPrize(data.prize);
                     if (data.winners !== undefined) setWinners(data.winners);
                     if (data.maskId !== undefined) setMaskId(data.maskId);
@@ -547,6 +565,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             if (!active || !exists) return;
             onStateChange((data) => {
                 if (data.bgImage !== undefined) setBgImage(data.bgImage);
+                if (data.theme !== undefined) setTheme(safeTheme(data.theme));
                 if (data.prize !== undefined) setPrize(data.prize);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
@@ -566,7 +585,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
     }, []);
 
     return (
-        <div className="relative w-screen h-screen overflow-hidden bg-cover bg-center flex items-center justify-center" style={{ backgroundImage: bgImage }}>
+        <div className="theme-surface relative w-screen h-screen overflow-hidden bg-cover bg-center flex items-center justify-center" style={themeStyle(theme, bgImage)}>
             <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
             {overlayState === 'none' && (
                 <Stage
@@ -587,7 +606,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             )}
 
             {overlayState === 'prize' && (
-                <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center animate-fade-in" style={{ backgroundImage: DEFAULT_BG }}>
+                <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center animate-fade-in" style={themeStyle(theme, DEFAULT_BG)}>
                     <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                     <div className="relative w-[50vh] h-[50vh] mb-10">
                         <div className="absolute inset-0 bg-red-500 rounded-full filter blur-3xl opacity-30"></div>
@@ -601,7 +620,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             )}
 
             {overlayState === 'winners' && (
-                <div className="fixed inset-0 bg-cover bg-center backdrop-blur-xl z-[9999] flex flex-col items-center p-10 animate-fade-in" style={{ backgroundImage: bgImage }}>
+                <div className="fixed inset-0 bg-cover bg-center backdrop-blur-xl z-[9999] flex flex-col items-center p-10 animate-fade-in" style={themeStyle(theme, bgImage)}>
                     <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                     <h1 className="text-4xl md:text-5xl font-extrabold text-yellow-300 neon-text-gold uppercase mb-16 flex items-center gap-4 bg-black/40 border border-red-500/50 px-8 py-4 rounded-full shadow-[0_0_30px_rgba(255,40,40,0.4)]">
                         <i className="fa-solid fa-list"></i> XIN CHÚC MỪNG
@@ -631,7 +650,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             )}
 
             {/* Winner Modal */}
-            <div className={`fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={{ backgroundImage: bgImage }}>
+            <div className={`fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)}>
                 <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                 <div className={`relative z-10 -translate-y-5 p-8 max-w-6xl w-[90%] max-h-[90vh] overflow-y-auto text-center transform transition-transform duration-500 ${showModal ? 'scale-100' : 'scale-75'}`}>
                     <div className={`flex flex-col items-center justify-center ${modalWinners.length > 1 ? 'gap-2' : 'gap-6'}`}>
@@ -676,6 +695,12 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     const [winnerCount, setWinnerCount] = useState(1);
     const [spinDuration, setSpinDuration] = useState(10);
     const [bgImage, setBgImage] = useState(DEFAULT_BG);
+    const [theme, setTheme] = useState(DEFAULT_THEME);
+    const [themeDraft, setThemeDraft] = useState(DEFAULT_THEME);
+    const [themeError, setThemeError] = useState('');
+    useEffect(() => setThemeDraft(theme), [theme]);
+    const themeRef = useRef(theme);
+    themeRef.current = theme;
     const [customSound, setCustomSound] = useState<string | null>(null);
     const [soundName, setSoundName] = useState('Chọn file MP3/WAV...');
     const [inputText, setInputText] = useState('');
@@ -732,6 +757,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             setWinners(state.winners);
             syncImportData(hasOfflineState() ? state.candidates : '');
             setBgImage(state.bgImage || DEFAULT_BG);
+            setTheme(safeTheme(state.theme));
             setPrize(state.prize);
             setRemoveWinner(state.removeWinner);
             setMaskId(state.maskId);
@@ -745,6 +771,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                 if (data.winners !== undefined) setWinners(data.winners);
                 if (data.candidates !== undefined) syncImportData(data.candidates);
                 if (data.bgImage !== undefined) setBgImage(data.bgImage);
+                if (data.theme !== undefined) setTheme(safeTheme(data.theme));
                 if (data.prize !== undefined) setPrize(data.prize);
                 if (data.removeWinner !== undefined) setRemoveWinner(data.removeWinner);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
@@ -761,6 +788,8 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             if (!active || !exists) return;
             onWinnersChange((w) => setWinners(w));
             onStateChange((data) => {
+                setTheme(safeTheme(data.theme));
+                setBgImage(data.bgImage || DEFAULT_BG);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
                 if (data.sequentialMultiWinners !== undefined) setSequentialMode(data.sequentialMultiWinners);
@@ -1082,7 +1111,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             setSequentialDisplay({ count, revealed: selected, activeIndex: null, rollingId: '' });
             appCommand('SPIN_REVEAL', { count, winners: selected, complete: sequential.complete });
             playWinSound();
-            confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 }, colors: CONFETTI_COLORS });
+            confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 }, colors: confettiColors(themeRef.current) });
         } else {
             appCommand('SPIN_STOP', { id: winner.id, prevId, nextId, ...(count === 1 ? { name: winner.name || '(Không có tên)' } : { winners: selected }) });
         }
@@ -1092,11 +1121,11 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             setDisplayName(name);
             setShowName(true);
             playWinSound();
-            confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: CONFETTI_COLORS });
+            confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: confettiColors(themeRef.current) });
             setModalData({ id: winner.id, name });
             setModalWinners([]);
             setShowModal(true);
-            triggerModalConfetti();
+            triggerModalConfetti(themeRef.current);
             appCommand('SHOW_MODAL', { id: winner.id, name });
         } else if (!sequential) {
             setDisplayName("");
@@ -1104,7 +1133,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             setModalData({ id: '', name: '' });
             setModalWinners(selected);
             setShowModal(true);
-            triggerModalConfetti();
+            triggerModalConfetti(themeRef.current);
             appCommand('SHOW_MODAL', { winners: selected });
         }
 
@@ -1405,7 +1434,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     };
 
     return (
-        <div className="relative flex flex-col h-screen overflow-hidden bg-cover bg-center transition-all duration-500" style={{ backgroundImage: bgImage }}>
+        <div className="theme-surface relative flex flex-col h-screen overflow-hidden bg-cover bg-center transition-all duration-500" style={themeStyle(theme, bgImage)}>
             <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
             {/* Top Nav */}
             <div id="topNav" onPointerEnter={expandNav} onPointerLeave={delayNavCollapse} onFocusCapture={expandNav} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) delayNavCollapse(); }} className={`fixed top-5 md:top-auto bottom-auto md:bottom-5 right-5 z-[100] opacity-80 hover:opacity-100 transform scale-95 hover:scale-100 hover:-translate-y-1 transition-all duration-300 ${activeTab === 'stage' ? `nav-collapsed ${navExpanded ? 'nav-expanded' : ''}` : ''}`}>
@@ -1500,6 +1529,31 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                             <i className="fa-solid fa-rotate-left"></i>
                                         </button>
                                     </div>
+                                </div>
+                                <div className="mb-4 rounded-xl border border-gray-200 bg-white p-3">
+                                    <div className="mb-2 text-sm font-semibold text-gray-700">Màu giao diện</div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {THEME_PRESETS.map(preset => <button key={preset.color} type="button" title={preset.name} aria-label={preset.name} aria-pressed={themeDraft.toLowerCase() === preset.color} onClick={() => setThemeDraft(preset.color)} className="h-9 w-9 rounded-full border-2 border-white shadow ring-1 ring-gray-300 aria-pressed:ring-2 aria-pressed:ring-gray-900" style={{ backgroundColor: preset.color }} />)}
+                                        <label className="flex items-center gap-2 text-sm text-gray-700">Tùy chỉnh
+                                            <input aria-label="Màu tùy chỉnh" type="color" value={themeDraft} onChange={event => setThemeDraft(event.target.value)} className="h-9 w-10 cursor-pointer rounded border border-gray-300 bg-white p-1" />
+                                        </label>
+                                    </div>
+                                    <div className="mt-3 flex items-center gap-3 rounded-lg bg-slate-950 p-3" style={{ '--theme': themeDraft } as React.CSSProperties}>
+                                        <div aria-hidden="true" className="h-12 w-12 rounded-full border-2" style={{ borderColor: themeDraft, background: `repeating-conic-gradient(${themeDraft} 0deg 30deg, #070c18 30deg 60deg)`, boxShadow: `0 0 12px ${themeDraft}` }} />
+                                        <span className="flex-1 text-sm font-bold text-white">Lucky Draw</span>
+                                        <button type="button" className="theme-preview-apply rounded-full px-4 py-2 text-sm font-bold text-white" style={{ backgroundColor: themeDraft }} onClick={async () => {
+                                            setThemeError('');
+                                            try {
+                                                if (offline) updateOfflineState({ theme: themeDraft });
+                                                else await updateStateField('theme', themeDraft);
+                                                setTheme(themeDraft);
+                                            } catch {
+                                                setThemeError('Không thể lưu màu giao diện.');
+                                            }
+                                        }}>Áp dụng</button>
+                                    </div>
+                                    {themeError && <p role="alert" className="mt-2 text-sm text-red-700">{themeError}</p>}
+
                                 </div>
                                 <div className="relative mb-3">
                                     <input type="file" id="bgInput" accept="image/*" className="hidden" onChange={handleBgUpload} />
@@ -1779,7 +1833,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             </div>
 
             {/* Winner Modal */}
-            <div className={`fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal && activeTab === 'stage' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={{ backgroundImage: bgImage }} onClick={handleCloseModal}>
+            <div className={`fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal && activeTab === 'stage' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)} onClick={handleCloseModal}>
                 <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                 <div className={`relative z-10 -translate-y-5 p-8 max-w-4xl w-[90%] max-h-[90vh] overflow-y-auto text-center transform transition-transform duration-500 ${showModal && activeTab === 'stage' ? 'scale-100' : 'scale-75'}`} onClick={e => e.stopPropagation()}>
                     <div className={`flex flex-col items-center justify-center ${modalWinners.length > 1 ? 'gap-2' : 'gap-4'}`}>

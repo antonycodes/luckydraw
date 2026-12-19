@@ -169,3 +169,44 @@ body {
         filter: blur(0.5px);
     }
 }
+
+.theme-surface .display-text {
+    text-shadow: 0 0 6px color-mix(in srgb, var(--theme) 50%, transparent),
+        0 0 20px color-mix(in srgb, var(--theme) 35%, transparent), 0 2px 4px #0008;
+}
+
+.theme-surface .neon-text-gold {
+    text-shadow: 0 0 6px #ffc85080, 0 0 18px color-mix(in srgb, var(--theme) 35%, transparent), 0 2px 4px #0008;
+}
+
+.theme-surface .theme-spin {
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--theme) 55%, #111827), color-mix(in srgb, var(--theme) 35%, #111827));
+    border-color: color-mix(in srgb, var(--theme) 60%, white);
+    box-shadow: 0 0 25px color-mix(in srgb, var(--theme) 70%, transparent);
+}
+.theme-surface .theme-spin:hover {
+    box-shadow: 0 0 45px color-mix(in srgb, var(--theme) 90%, transparent);
+}
+.theme-surface .bg-red-500 { background-color: var(--theme); }
+.theme-surface .border-red-500\/50 { border-color: color-mix(in srgb, var(--theme) 50%, transparent); }
+.theme-surface .border-red-500\/30 { border-color: color-mix(in srgb, var(--theme) 30%, transparent); }
+.theme-surface .border-red-400\/40 { border-color: color-mix(in srgb, var(--theme) 40%, transparent); }
+.theme-surface .text-red-100\/80, .theme-surface .text-red-100\/70 { color: color-mix(in srgb, var(--theme) 20%, white); }
+.theme-surface .text-red-300, .theme-surface .text-red-300\/60 { color: color-mix(in srgb, var(--theme) 60%, white); }
+.theme-surface [class*="shadow-[0_0_40px_rgba(255,40,40"],
+.theme-surface [class*="shadow-[0_0_30px_rgba(255,40,40"],
+.theme-surface [class*="shadow-[0_0_15px_rgba(255,40,40"] {
+    box-shadow: 0 0 30px color-mix(in srgb, var(--theme) 30%, transparent);
+}
+
+.theme-surface [style*="particles.png"] {
+    background-image: linear-gradient(var(--theme), var(--theme)), url('/particles.png') !important;
+    background-blend-mode: color;
+}
+.theme-surface #topNav .bg-red-600, .theme-surface .nav-reveal {
+    background-color: var(--theme);
+}
+
+.theme-preview-apply {
+    background: color-mix(in srgb, var(--theme) 55%, #111827) !important;
+}

@@ -4,6 +4,7 @@ const CHANNEL_NAME = 'lucky-draw-offline';
 
 export type OfflineState = {
     bgImage: string;
+    theme: string;
     prize: { name: string; image: string };
     candidates: string;
     winners: any[];
@@ -16,6 +17,7 @@ export type OfflineState = {
 };
 
 const DEFAULT_STATE: OfflineState = {
+    theme: '#dc2626',
     bgImage: 'radial-gradient(ellipse at 50% 35%, #2a0202 0%, #120000 55%, #000000 100%)',
     prize: { name: 'THÀNH VIÊN S-STUDENT', image: '' },
     candidates: '',
@@ -82,6 +84,10 @@ export const subscribeOffline = (callback: (message: { type: string; payload: an
     };
     const handleChannel = (event: MessageEvent) => handle(event.data);
     const handleStorage = (event: StorageEvent) => {
+        if (!activeChannel && event.key === STORAGE_KEY && event.newValue) {
+            try { callback({ type: 'state', payload: JSON.parse(event.newValue) }); } catch { /* ignore malformed state */ }
+            return;
+        }
         if (event.key !== COMMAND_KEY || !event.newValue) return;
         try { handle(JSON.parse(event.newValue)); } catch { /* ignore malformed storage events */ }
     };

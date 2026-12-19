@@ -1,9 +1,12 @@
+import { DEFAULT_BACKGROUND_EFFECTS, type BackgroundEffects } from './backgroundEffects';
+
 const STORAGE_KEY = 'lucky-draw-offline-v1';
 const COMMAND_KEY = 'lucky-draw-offline-command';
 const CHANNEL_NAME = 'lucky-draw-offline';
 
 export type OfflineState = {
     bgImage: string;
+    bgEffects: BackgroundEffects;
     theme: string;
     prize: { name: string; image: string };
     candidates: string;
@@ -18,6 +21,7 @@ export type OfflineState = {
 
 const DEFAULT_STATE: OfflineState = {
     theme: '#dc2626',
+    bgEffects: DEFAULT_BACKGROUND_EFFECTS,
     bgImage: 'radial-gradient(ellipse at 50% 35%, #2a0202 0%, #120000 55%, #000000 100%)',
     prize: { name: 'THÀNH VIÊN S-STUDENT', image: '' },
     candidates: '',

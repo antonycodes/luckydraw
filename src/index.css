@@ -237,3 +237,21 @@ body {
 .settings-theme .from-red-700 {
     background-image: linear-gradient(to right, color-mix(in srgb, var(--theme) 50%, #111827), color-mix(in srgb, var(--theme) 65%, #111827));
 }
+
+.theme-bg {
+    isolation: isolate;
+    background-color: #000;
+}
+.theme-bg::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: calc(var(--background-blur, 0px) * -2);
+    background-image: var(--background-image);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    opacity: var(--background-opacity, 1);
+    filter: blur(var(--background-blur, 0px)) grayscale(var(--background-grayscale, 0));
+    pointer-events: none;
+}

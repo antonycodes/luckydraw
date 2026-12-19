@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import AdminPanel from './AdminPanel';
 import { DrawModeSelect } from './DrawModeSelect';
+import { DEFAULT_BACKGROUND_EFFECTS, normalizeBackgroundEffects, sameBackgroundEffects, type BackgroundEffects } from './backgroundEffects';
 import { runSequentialDraw, type DrawCandidate, type SequentialDisplay } from './sequentialDraw';
 import './admin.css';
 import { onCommandChange, onStateChange, onWinnersChange, sendCommand, updateStateField, saveWinners, saveCandidates, detachListeners, setActiveSession, createSession, joinSession, ensureSessionAuth, normalizeSessionId, isValidSessionId } from './firebase';
@@ -22,7 +23,12 @@ const THEME_PRESETS = [
 const safeTheme = (value: unknown) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : DEFAULT_THEME;
 const themeStyle = (color: string, bgImage: string) => ({
     '--theme': color,
-    backgroundImage: bgImage === DEFAULT_BG ? 'radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--theme) 20%, black) 0%, color-mix(in srgb, var(--theme) 8%, black) 55%, #000 100%)' : bgImage,
+    '--background-image': bgImage === DEFAULT_BG ? 'radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--theme) 20%, black) 0%, color-mix(in srgb, var(--theme) 8%, black) 55%, #000 100%)' : bgImage,
+} as React.CSSProperties);
+const backgroundEffectStyle = (effects: BackgroundEffects) => ({
+    '--background-blur': `${effects.blur}px`,
+    '--background-opacity': effects.opacity / 100,
+    '--background-grayscale': effects.grayscale ? 1 : 0,
 } as React.CSSProperties);
 const confettiColors = (color: string) => [color, '#ffd166', '#ffffff'];
 
@@ -372,6 +378,7 @@ const Stage = ({
 const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean; sessionId?: string }) => {
     const [sequentialDisplay, setSequentialDisplay] = useState<SequentialDisplay | null>(null);
     const [bgImage, setBgImage] = useState(DEFAULT_BG);
+    const [bgEffects, setBgEffects] = useState<BackgroundEffects>(DEFAULT_BACKGROUND_EFFECTS);
     const [theme, setTheme] = useState(DEFAULT_THEME);
     const themeRef = useRef(theme);
     themeRef.current = theme;
@@ -536,6 +543,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             const state = loadOfflineState();
             setBgImage(state.bgImage);
             setTheme(safeTheme(state.theme));
+            setBgEffects(normalizeBackgroundEffects(state.bgEffects));
             setPrize(state.prize);
             setWinners(state.winners);
             setMaskId(state.maskId);
@@ -546,7 +554,8 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                 if (message.type === 'state') {
                     const data = message.payload;
                     if (data.bgImage !== undefined) setBgImage(data.bgImage);
-                if (data.theme !== undefined) setTheme(safeTheme(data.theme));
+                    if (data.theme !== undefined) setTheme(safeTheme(data.theme));
+                if (data.bgEffects !== undefined) setBgEffects(previous => { const next = normalizeBackgroundEffects(data.bgEffects); return sameBackgroundEffects(previous, next) ? previous : next; });
                     if (data.prize !== undefined) setPrize(data.prize);
                     if (data.winners !== undefined) setWinners(data.winners);
                     if (data.maskId !== undefined) setMaskId(data.maskId);
@@ -566,6 +575,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             onStateChange((data) => {
                 if (data.bgImage !== undefined) setBgImage(data.bgImage);
                 if (data.theme !== undefined) setTheme(safeTheme(data.theme));
+                setBgEffects(previous => { const next = normalizeBackgroundEffects(data.bgEffects); return sameBackgroundEffects(previous, next) ? previous : next; });
                 if (data.prize !== undefined) setPrize(data.prize);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
@@ -585,7 +595,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
     }, []);
 
     return (
-        <div className="theme-surface relative w-screen h-screen overflow-hidden bg-cover bg-center flex items-center justify-center" style={themeStyle(theme, bgImage)}>
+        <div className="theme-bg theme-surface relative w-screen h-screen overflow-hidden bg-cover bg-center flex items-center justify-center" style={{ ...themeStyle(theme, bgImage), ...backgroundEffectStyle(bgEffects) }}>
             <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
             {overlayState === 'none' && (
                 <Stage
@@ -606,7 +616,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             )}
 
             {overlayState === 'prize' && (
-                <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center animate-fade-in" style={themeStyle(theme, DEFAULT_BG)}>
+                <div className="theme-bg fixed inset-0 z-[9999] flex flex-col items-center justify-center animate-fade-in" style={themeStyle(theme, DEFAULT_BG)}>
                     <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                     <div className="relative w-[50vh] h-[50vh] mb-10">
                         <div className="absolute inset-0 bg-red-500 rounded-full filter blur-3xl opacity-30"></div>
@@ -620,7 +630,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             )}
 
             {overlayState === 'winners' && (
-                <div className="fixed inset-0 bg-cover bg-center backdrop-blur-xl z-[9999] flex flex-col items-center p-10 animate-fade-in" style={themeStyle(theme, bgImage)}>
+                <div className="theme-bg fixed inset-0 bg-cover bg-center backdrop-blur-xl z-[9999] flex flex-col items-center p-10 animate-fade-in" style={themeStyle(theme, bgImage)}>
                     <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                     <h1 className="text-4xl md:text-5xl font-extrabold text-yellow-300 neon-text-gold uppercase mb-16 flex items-center gap-4 bg-black/40 border border-red-500/50 px-8 py-4 rounded-full shadow-[0_0_30px_rgba(255,40,40,0.4)]">
                         <i className="fa-solid fa-list"></i> XIN CHÚC MỪNG
@@ -650,7 +660,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             )}
 
             {/* Winner Modal */}
-            <div className={`fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)}>
+            <div className={`theme-bg fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)}>
                 <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                 <div className={`relative z-10 -translate-y-5 p-8 max-w-6xl w-[90%] max-h-[90vh] overflow-y-auto text-center transform transition-transform duration-500 ${showModal ? 'scale-100' : 'scale-75'}`}>
                     <div className={`flex flex-col items-center justify-center ${modalWinners.length > 1 ? 'gap-2' : 'gap-6'}`}>
@@ -695,6 +705,14 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     const [winnerCount, setWinnerCount] = useState(1);
     const [spinDuration, setSpinDuration] = useState(10);
     const [bgImage, setBgImage] = useState(DEFAULT_BG);
+    const [bgEffects, setBgEffects] = useState<BackgroundEffects>(DEFAULT_BACKGROUND_EFFECTS);
+    const [bgEffectsDraft, setBgEffectsDraft] = useState<BackgroundEffects>(DEFAULT_BACKGROUND_EFFECTS);
+    const [effectsSaving, setEffectsSaving] = useState(false);
+    const [effectsSaved, setEffectsSaved] = useState(false);
+    const [effectsError, setEffectsError] = useState('');
+    const effectsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => setBgEffectsDraft(bgEffects), [bgEffects]);
+    useEffect(() => () => { if (effectsTimer.current) clearTimeout(effectsTimer.current); }, []);
     const [theme, setTheme] = useState(DEFAULT_THEME);
     const [themeDraft, setThemeDraft] = useState(DEFAULT_THEME);
     const [themeError, setThemeError] = useState('');
@@ -763,6 +781,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             syncImportData(hasOfflineState() ? state.candidates : '');
             setBgImage(state.bgImage || DEFAULT_BG);
             setTheme(safeTheme(state.theme));
+            setBgEffects(normalizeBackgroundEffects(state.bgEffects));
             setPrize(state.prize);
             setRemoveWinner(state.removeWinner);
             setMaskId(state.maskId);
@@ -777,6 +796,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                 if (data.candidates !== undefined) syncImportData(data.candidates);
                 if (data.bgImage !== undefined) setBgImage(data.bgImage);
                 if (data.theme !== undefined) setTheme(safeTheme(data.theme));
+                if (data.bgEffects !== undefined) setBgEffects(previous => { const next = normalizeBackgroundEffects(data.bgEffects); return sameBackgroundEffects(previous, next) ? previous : next; });
                 if (data.prize !== undefined) setPrize(data.prize);
                 if (data.removeWinner !== undefined) setRemoveWinner(data.removeWinner);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
@@ -794,6 +814,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             onWinnersChange((w) => setWinners(w));
             onStateChange((data) => {
                 setTheme(safeTheme(data.theme));
+                setBgEffects(previous => { const next = normalizeBackgroundEffects(data.bgEffects); return sameBackgroundEffects(previous, next) ? previous : next; });
                 setBgImage(data.bgImage || DEFAULT_BG);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
@@ -1214,6 +1235,29 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
         }
     };
 
+    const saveBackgroundEffects = async (value: BackgroundEffects) => {
+        if (effectsSaving) return;
+        if (effectsTimer.current) clearTimeout(effectsTimer.current);
+        setEffectsSaved(false);
+        setEffectsError('');
+        setEffectsSaving(true);
+        const next = normalizeBackgroundEffects(value);
+        try {
+            if (offline) {
+                updateOfflineState({ bgEffects: next });
+                if (!sameBackgroundEffects(normalizeBackgroundEffects(loadOfflineState().bgEffects), next)) throw new Error('Could not save background effects');
+            } else await updateStateField('bgEffects', next);
+            setBgEffects(previous => sameBackgroundEffects(previous, next) ? previous : next);
+            setBgEffectsDraft(next);
+            setEffectsSaved(true);
+            effectsTimer.current = setTimeout(() => setEffectsSaved(false), 2500);
+        } catch {
+            setEffectsError('Không thể lưu hiệu ứng ảnh nền.');
+        } finally {
+            setEffectsSaving(false);
+        }
+    };
+
     const resetBackground = async () => {
         setBgError('');
         try {
@@ -1474,7 +1518,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     };
 
     return (
-        <div className="theme-surface relative flex flex-col h-screen overflow-hidden bg-cover bg-center transition-all duration-500" style={themeStyle(theme, bgImage)}>
+        <div className="theme-bg theme-surface relative flex flex-col h-screen overflow-hidden bg-cover bg-center transition-all duration-500" style={{ ...themeStyle(theme, bgImage), ...backgroundEffectStyle(bgEffectsDraft) }}>
             <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
             {/* Top Nav */}
             <div id="topNav" onPointerEnter={expandNav} onPointerLeave={delayNavCollapse} onFocusCapture={expandNav} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) delayNavCollapse(); }} className={`fixed top-5 md:top-auto bottom-auto md:bottom-5 right-5 z-[100] opacity-80 hover:opacity-100 transform scale-95 hover:scale-100 hover:-translate-y-1 transition-all duration-300 ${activeTab === 'stage' ? `nav-collapsed ${navExpanded ? 'nav-expanded' : ''}` : ''}`}>
@@ -1598,6 +1642,20 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                         </button>
                                     </div>
                                     {bgError && <p role="alert" className="mt-2 text-sm text-red-700">{bgError}</p>}
+                                </div>
+
+                                <div className="mb-3 rounded-xl border border-gray-200 bg-white p-3">
+                                    <div className="mb-3 text-sm font-semibold text-gray-700">Hiệu ứng ảnh nền</div>
+                                    <label htmlFor="background-blur" className="flex justify-between text-sm text-gray-700"><span>Làm mờ</span><span>{bgEffectsDraft.blur}px</span></label>
+                                    <input id="background-blur" type="range" min="0" max="20" step="1" value={bgEffectsDraft.blur} disabled={effectsSaving} onChange={event => { setEffectsSaved(false); setBgEffectsDraft(previous => ({ ...previous, blur: Number(event.target.value) })); }} className="mb-3 w-full accent-red-600" />
+                                    <label htmlFor="background-opacity" className="flex justify-between text-sm text-gray-700"><span>Độ đậm</span><span>{bgEffectsDraft.opacity}%</span></label>
+                                    <input id="background-opacity" type="range" min="0" max="100" step="5" value={bgEffectsDraft.opacity} disabled={effectsSaving} onChange={event => { setEffectsSaved(false); setBgEffectsDraft(previous => ({ ...previous, opacity: Number(event.target.value) })); }} className="mb-3 w-full accent-red-600" />
+                                    <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={bgEffectsDraft.grayscale} disabled={effectsSaving} onChange={event => { setEffectsSaved(false); setBgEffectsDraft(previous => ({ ...previous, grayscale: event.target.checked })); }} className="h-4 w-4 accent-red-600" /> Đen trắng</label>
+                                    <div className="mt-3 flex flex-wrap gap-2">
+                                        <button type="button" disabled={effectsSaving} onClick={() => saveBackgroundEffects(bgEffectsDraft)} className="rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" aria-live="polite">{effectsSaving ? 'Đang lưu…' : effectsSaved ? '✓ Đã áp dụng' : 'Áp dụng hiệu ứng'}</button>
+                                        <button type="button" disabled={effectsSaving} onClick={() => saveBackgroundEffects(DEFAULT_BACKGROUND_EFFECTS)} className="rounded-full border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 disabled:opacity-60">Khôi phục</button>
+                                    </div>
+                                    {effectsError && <p role="alert" className="mt-2 text-sm text-red-700">{effectsError}</p>}
                                 </div>
 
                                 <div className="relative pt-2 border-t border-gray-200">
@@ -1871,7 +1929,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             </div>
 
             {/* Winner Modal */}
-            <div className={`fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal && activeTab === 'stage' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)} onClick={handleCloseModal}>
+            <div className={`theme-bg fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal && activeTab === 'stage' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)} onClick={handleCloseModal}>
                 <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                 <div className={`relative z-10 -translate-y-5 p-8 max-w-4xl w-[90%] max-h-[90vh] overflow-y-auto text-center transform transition-transform duration-500 ${showModal && activeTab === 'stage' ? 'scale-100' : 'scale-75'}`} onClick={e => e.stopPropagation()}>
                     <div className={`flex flex-col items-center justify-center ${modalWinners.length > 1 ? 'gap-2' : 'gap-4'}`}>

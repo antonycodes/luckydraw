@@ -210,3 +210,30 @@ body {
 .theme-preview-apply {
     background: color-mix(in srgb, var(--theme) 55%, #111827) !important;
 }
+
+/* Event settings follow the selected accent. Alerts retain their meaning. */
+.settings-theme :is(.text-red-500, .text-red-600, .text-red-700, .text-red-800, .text-red-900, .text-sky-900, .text-sky-950):not([role="alert"]):not(.theme-danger):not(.theme-warning *) {
+    color: color-mix(in srgb, var(--theme) 70%, #111827);
+}
+.settings-theme :is(.bg-red-50, .bg-sky-50):not(.theme-warning):not(.theme-warning *) {
+    background-color: color-mix(in srgb, var(--theme) 7%, white);
+}
+.settings-theme :is(.bg-red-100, .bg-sky-100):not(.theme-danger) {
+    background-color: color-mix(in srgb, var(--theme) 13%, white);
+}
+.settings-theme :is(.bg-red-600, .bg-red-700, .bg-sky-800):not(.theme-danger) {
+    background-color: color-mix(in srgb, var(--theme) 55%, #111827);
+}
+.settings-theme :is(.border-red-100, .border-red-200, .border-red-300, .border-red-400, .border-red-700, .border-sky-200, .border-sky-300):not(.theme-danger):not(.theme-warning):not(.theme-warning *) {
+    border-color: color-mix(in srgb, var(--theme) 30%, white);
+}
+.settings-theme .accent-red-600 { accent-color: var(--theme); }
+.settings-theme .peer:checked ~ .peer-checked\:bg-red-600 { background-color: var(--theme); }
+.settings-theme :is(.hover\:bg-red-50, .hover\:bg-sky-100):not(.theme-danger):hover { background-color: color-mix(in srgb, var(--theme) 10%, white); }
+.settings-theme :is(.hover\:text-red-700, .hover\:text-sky-900):not(.theme-danger):hover { color: color-mix(in srgb, var(--theme) 70%, #111827); }
+.settings-theme :is(.hover\:border-red-300, .hover\:border-red-400):hover,
+.settings-theme :is(.focus\:border-red-400, .focus\:border-red-500, .focus\:border-sky-500):focus { border-color: var(--theme); }
+.settings-theme :is(.focus\:ring-red-200, .focus\:ring-red-500):focus { --tw-ring-color: color-mix(in srgb, var(--theme) 35%, transparent); }
+.settings-theme .from-red-700 {
+    background-image: linear-gradient(to right, color-mix(in srgb, var(--theme) 50%, #111827), color-mix(in srgb, var(--theme) 65%, #111827));
+}

@@ -698,6 +698,10 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     const [theme, setTheme] = useState(DEFAULT_THEME);
     const [themeDraft, setThemeDraft] = useState(DEFAULT_THEME);
     const [themeError, setThemeError] = useState('');
+    const [themeSaved, setThemeSaved] = useState(false);
+    const [themeSaving, setThemeSaving] = useState(false);
+    const themeSavedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (themeSavedTimer.current) clearTimeout(themeSavedTimer.current); }, []);
     const [bgError, setBgError] = useState('');
     useEffect(() => setThemeDraft(theme), [theme]);
     const themeRef = useRef(theme);
@@ -1189,14 +1193,24 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     };
 
     const saveTheme = async (color: string) => {
+        if (themeSaving) return;
+        if (themeSavedTimer.current) clearTimeout(themeSavedTimer.current);
         setThemeError('');
+        setThemeSaved(false);
+        setThemeSaving(true);
         try {
-            if (offline) updateOfflineState({ theme: color });
-            else await updateStateField('theme', color);
+            if (offline) {
+                updateOfflineState({ theme: color });
+                if (loadOfflineState().theme !== color) throw new Error('Could not save theme');
+            } else await updateStateField('theme', color);
             setTheme(color);
             setThemeDraft(color);
+            setThemeSaved(true);
+            themeSavedTimer.current = setTimeout(() => setThemeSaved(false), 2500);
         } catch {
             setThemeError('Không thể lưu màu giao diện.');
+        } finally {
+            setThemeSaving(false);
         }
     };
 
@@ -1487,7 +1501,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
 
             <div className="flex-grow flex items-center justify-center p-4 relative w-full h-full">
                 {/* Settings View */}
-                <div className={`w-full max-w-5xl h-[85vh] overflow-y-auto glass-panel rounded-3xl p-8 flex flex-col gap-6 relative z-10 animate-fade-in ${activeTab === 'settings' ? 'block' : 'hidden'}`}>
+                <div className={`settings-theme w-full max-w-5xl h-[85vh] overflow-y-auto glass-panel rounded-3xl p-8 flex flex-col gap-6 relative z-10 animate-fade-in ${activeTab === 'settings' ? 'block' : 'hidden'}`}>
                     <div className="flex items-center justify-between border-b border-gray-200 pb-4">
                         <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
                             <i className="fa-solid fa-sliders text-red-600"></i> Thiết lập sự kiện
@@ -1497,7 +1511,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                             {!offline && <button onClick={exitSession} className="text-xs px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full border border-gray-300 transition-colors flex items-center gap-1" title="Thoát phiên quay số">
                                 <i className="fa-solid fa-right-from-bracket"></i> Thoát phiên
                             </button>}
-                            <button onClick={softReset} className="text-xs px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-full border border-red-300 transition-colors flex items-center gap-1 font-bold" title="Làm mới và xóa dữ liệu tham gia">
+                            <button onClick={softReset} className="theme-danger text-xs px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-full border border-red-300 transition-colors flex items-center gap-1 font-bold" title="Làm mới và xóa dữ liệu tham gia">
                                 <i className="fa-solid fa-rotate"></i> Làm mới
                             </button>
                             <button onClick={exportSystemLogs} className="text-xs px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full border border-gray-300 transition-colors flex items-center gap-1" title="Tải file nhật ký hệ thống">
@@ -1559,17 +1573,17 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                 <div className="mb-4 rounded-xl border border-gray-200 bg-white p-3">
                                     <div className="mb-2 text-sm font-semibold text-gray-700">Màu giao diện</div>
                                     <div className="flex flex-wrap items-center gap-2">
-                                        {THEME_PRESETS.map(preset => <button key={preset.color} type="button" title={preset.name} aria-label={preset.name} aria-pressed={themeDraft.toLowerCase() === preset.color} onClick={() => setThemeDraft(preset.color)} className="h-9 w-9 rounded-full border-2 border-white shadow ring-1 ring-gray-300 aria-pressed:ring-2 aria-pressed:ring-gray-900" style={{ backgroundColor: preset.color }} />)}
+                                        {THEME_PRESETS.map(preset => <button key={preset.color} type="button" disabled={themeSaving} title={preset.name} aria-label={preset.name} aria-pressed={themeDraft.toLowerCase() === preset.color} onClick={() => { setThemeSaved(false); setThemeDraft(preset.color); }} className="h-9 w-9 rounded-full border-2 border-white shadow ring-1 ring-gray-300 aria-pressed:ring-2 aria-pressed:ring-gray-900" style={{ backgroundColor: preset.color }} />)}
                                         <label className="flex items-center gap-2 text-sm text-gray-700">Tùy chỉnh
-                                            <input aria-label="Màu tùy chỉnh" type="color" value={themeDraft} onChange={event => setThemeDraft(event.target.value)} className="h-9 w-10 cursor-pointer rounded border border-gray-300 bg-white p-1" />
+                                            <input aria-label="Màu tùy chỉnh" type="color" disabled={themeSaving} value={themeDraft} onChange={event => { setThemeSaved(false); setThemeDraft(event.target.value); }} className="h-9 w-10 cursor-pointer rounded border border-gray-300 bg-white p-1" />
                                         </label>
                                     </div>
                                     <div className="mt-3 flex items-center gap-3 rounded-lg bg-slate-950 p-3" style={{ '--theme': themeDraft } as React.CSSProperties}>
                                         <div aria-hidden="true" className="h-12 w-12 rounded-full border-2" style={{ borderColor: themeDraft, background: `repeating-conic-gradient(${themeDraft} 0deg 30deg, #070c18 30deg 60deg)`, boxShadow: `0 0 12px ${themeDraft}` }} />
                                         <span className="flex-1 text-sm font-bold text-white">Lucky Draw</span>
-                                        <button type="button" className="theme-preview-apply rounded-full px-4 py-2 text-sm font-bold text-white" style={{ backgroundColor: themeDraft }} onClick={() => saveTheme(themeDraft)}>Áp dụng</button>
+                                        <button type="button" className="theme-preview-apply rounded-full px-4 py-2 text-sm font-bold text-white" style={{ backgroundColor: themeDraft }} disabled={themeSaving} onClick={() => saveTheme(themeDraft)} aria-live="polite">{themeSaving ? 'Đang lưu…' : themeSaved ? '✓ Đã áp dụng' : 'Áp dụng'}</button>
                                     </div>
-                                    <button type="button" onClick={() => saveTheme(DEFAULT_THEME)} className="mt-3 text-sm font-semibold text-gray-600 hover:text-red-700">Khôi phục màu gốc</button>
+                                    <button type="button" disabled={themeSaving} onClick={() => saveTheme(DEFAULT_THEME)} className="mt-3 text-sm font-semibold text-gray-600 hover:text-red-700">Khôi phục màu gốc</button>
                                     {themeError && <p role="alert" className="mt-2 text-sm text-red-700">{themeError}</p>}
 
                                 </div>
@@ -1674,7 +1688,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                     <div className="text-[10px] uppercase text-red-600">Còn lại</div>
                                     <div className="text-xl font-bold text-gray-900">{remainingCount}</div>
                                 </div>
-                                <button type="button" onClick={() => { setShowDuplicateOnly(value => !value); setCurrentPage(1); }} disabled={!duplicateIds.length} aria-pressed={showDuplicateOnly && duplicateIds.length > 0} title={showDuplicateOnly ? 'Hiện toàn bộ danh sách' : 'Chỉ hiện các dòng có ID trùng'} className={`rounded-lg border px-3 py-2 text-left disabled:cursor-default ${duplicateIds.length ? 'cursor-pointer border-red-200 bg-red-50 hover:bg-red-100' : 'border-gray-200 bg-gray-50'}`}>
+                                <button type="button" onClick={() => { setShowDuplicateOnly(value => !value); setCurrentPage(1); }} disabled={!duplicateIds.length} aria-pressed={showDuplicateOnly && duplicateIds.length > 0} title={showDuplicateOnly ? 'Hiện toàn bộ danh sách' : 'Chỉ hiện các dòng có ID trùng'} className={`theme-warning rounded-lg border px-3 py-2 text-left disabled:cursor-default ${duplicateIds.length ? 'cursor-pointer border-red-200 bg-red-50 hover:bg-red-100' : 'border-gray-200 bg-gray-50'}`}>
                                     <div className={`text-[10px] uppercase ${duplicateIds.length ? 'text-red-600' : 'text-gray-500'}`}>{showDuplicateOnly && duplicateIds.length ? 'Đang lọc ID trùng' : 'ID trùng'}</div>
                                     <div className={`text-xl font-bold ${duplicateIds.length ? 'text-red-900' : 'text-gray-700'}`}>{duplicateIds.length}</div>
                                 </button>
@@ -1692,7 +1706,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                     </thead>
                                     <tbody>
                                         {paginatedCandidates.map(({ candidate, index }) => (
-                                            <tr key={index} className={`border-t border-gray-200 ${duplicateRowIndexes.has(index) ? 'bg-red-50' : ''}`}>
+                                            <tr key={index} className={`theme-warning border-t border-gray-200 ${duplicateRowIndexes.has(index) ? 'bg-red-50' : ''}`}>
                                                 <td className="p-1 align-top">
                                                     <input
                                                         aria-label={`ID dòng ${index + 1}`}
@@ -1713,7 +1727,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                                     />
                                                 </td>
                                                 <td className="p-1 text-center align-top">
-                                                    <button type="button" onClick={() => removeCandidateRow(index)} className="rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50" aria-label={`Xóa dòng ${index + 1}`}>
+                                                    <button type="button" onClick={() => removeCandidateRow(index)} className="theme-danger rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50" aria-label={`Xóa dòng ${index + 1}`}>
                                                         Xóa
                                                     </button>
                                                 </td>
@@ -1736,7 +1750,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                             </div>}
                             <p className="mt-2 text-[11px] text-gray-500">Bật “Che ID” sẽ giữ 3 ký tự đầu và 4 ký tự cuối. Dữ liệu gốc vẫn dùng để quay số.</p>
                             <div className="flex gap-2 mt-2">
-                                <button onClick={resetCandidateData} className="text-xs text-red-500 hover:underline">Reset data</button>
+                                <button onClick={resetCandidateData} className="theme-danger text-xs text-red-500 hover:underline">Reset data</button>
                                 <button onClick={addCandidateRow} className="text-xs text-red-600 hover:underline">Thêm dòng</button>
                                 <button onClick={() => { syncImportData(SAMPLE_DATA_STR); if (offline) updateOfflineState({ candidates: SAMPLE_DATA_STR }); addLog("ADD_SAMPLE", "Thêm dữ liệu mẫu."); }} className="text-xs text-red-600 hover:underline ml-auto">Mẫu</button>
                             </div>
@@ -1766,7 +1780,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                     <p className="mt-2 text-[11px] text-gray-500">Dán riêng từng cột từ Excel. Dòng ID thứ nhất ghép với họ tên thứ nhất.</p>
                                     <div className="flex gap-2 mt-2">
                                         <button onClick={applyData} className="rounded-full bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800">Apply data</button>
-                                        <button onClick={resetCandidateData} className="text-xs text-red-500 hover:underline">Reset data</button>
+                                        <button onClick={resetCandidateData} className="theme-danger text-xs text-red-500 hover:underline">Reset data</button>
                                         <button onClick={() => { syncImportData(SAMPLE_DATA_STR); if (offline) updateOfflineState({ candidates: SAMPLE_DATA_STR }); addLog("ADD_SAMPLE", "Thêm dữ liệu mẫu."); }} className="text-xs text-red-600 hover:underline ml-auto">Mẫu</button>
                                     </div>
                                 </>

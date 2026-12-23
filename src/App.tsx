@@ -2,12 +2,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import AdminPanel from './AdminPanel';
 import { DrawModeSelect } from './DrawModeSelect';
+import { DEFAULT_BACKGROUND_EFFECTS, normalizeBackgroundEffects, sameBackgroundEffects, type BackgroundEffects } from './backgroundEffects';
 import { runSequentialDraw, type DrawCandidate, type SequentialDisplay } from './sequentialDraw';
 import './admin.css';
 import { onCommandChange, onStateChange, onWinnersChange, sendCommand, updateStateField, saveWinners, saveCandidates, detachListeners, setActiveSession, createSession, joinSession, ensureSessionAuth, normalizeSessionId, isValidSessionId } from './firebase';
 import { hasOfflineState, loadOfflineState, sendOfflineCommand, subscribeOffline, updateOfflineState } from './offline';
 
 // --- Theme ---
+const DEFAULT_CONGRATS = 'THÀNH VIÊN S-STUDENT';
+const DEFAULT_LOGO = '/Chibi head.png';
 const DEFAULT_BG = 'radial-gradient(ellipse at 50% 35%, #2a0202 0%, #120000 55%, #000000 100%)';
 const DEFAULT_THEME = '#dc2626';
 const THEME_PRESETS = [
@@ -20,7 +23,12 @@ const THEME_PRESETS = [
 const safeTheme = (value: unknown) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : DEFAULT_THEME;
 const themeStyle = (color: string, bgImage: string) => ({
     '--theme': color,
-    backgroundImage: bgImage === DEFAULT_BG ? 'radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--theme) 20%, black) 0%, color-mix(in srgb, var(--theme) 8%, black) 55%, #000 100%)' : bgImage,
+    '--background-image': bgImage === DEFAULT_BG ? 'radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--theme) 20%, black) 0%, color-mix(in srgb, var(--theme) 8%, black) 55%, #000 100%)' : bgImage,
+} as React.CSSProperties);
+const backgroundEffectStyle = (effects: BackgroundEffects) => ({
+    '--background-blur': `${effects.blur}px`,
+    '--background-opacity': effects.opacity / 100,
+    '--background-grayscale': effects.grayscale ? 1 : 0,
 } as React.CSSProperties);
 const confettiColors = (color: string) => [color, '#ffd166', '#ffffff'];
 
@@ -154,7 +162,7 @@ const FitText = ({ children, className = '' }: { children: React.ReactNode; clas
     );
 };
 
-const LuckyWheel = ({ isRolling }: { isRolling: boolean }) => {
+const LuckyWheel = ({ isRolling, logo = DEFAULT_LOGO }: { isRolling: boolean; logo?: string }) => {
     const CX = 250, CY = 262, R = 200;
     const wedges = Array.from({ length: 20 }, (_, i) => {
         const a0 = (i / 20) * Math.PI * 2 - Math.PI / 2;
@@ -216,7 +224,7 @@ const LuckyWheel = ({ isRolling }: { isRolling: boolean }) => {
             {/* Mascot hub */}
             <circle cx={CX} cy={CY} r="66" fill="url(#hubFace)" />
             <circle cx={CX} cy={CY} r="58" fill="#ffffff" />
-            <image href="/Chibi head.png" x={CX - 46} y={CY - 46} width="92" height="92" clipPath="url(#hubClip)" preserveAspectRatio="xMidYMid meet" />
+            <image href={logo || DEFAULT_LOGO} x={CX - 46} y={CY - 46} width="92" height="92" clipPath="url(#hubClip)" preserveAspectRatio="xMidYMid meet" />
             <circle cx={CX} cy={CY} r="62" fill="none" stroke="var(--theme)" strokeWidth="3" filter="url(#neonGlow)" />
 
             {/* Top pointer */}
@@ -324,7 +332,7 @@ const SequentialNumberReel = ({ display, maskId }: { display: SequentialDisplay;
 
 const Stage = ({
     displayId, displayPrevId, displayNextId, displayName, showName, isRolling,
-    showControls = true, onSpin, isSpinning, showModal = false, maskId = false, multiDisplayIds = null, showWinnerOrder = false, sequentialDisplay = null
+    showControls = true, onSpin, isSpinning, wheelLogo = '', showModal = false, maskId = false, multiDisplayIds = null, showWinnerOrder = false, sequentialDisplay = null
 }: any) => {
     const visibleId = maskDisplayIdentifier(displayId, maskId);
     const visiblePrevId = maskDisplayIdentifier(displayPrevId, maskId);
@@ -350,7 +358,7 @@ const Stage = ({
                 </div>
 
                 <div className="relative h-[28vh] md:h-[64vh] aspect-[500/505] max-w-[88vw] shrink-0">
-                    <LuckyWheel isRolling={isRolling} />
+                    <LuckyWheel isRolling={isRolling} logo={wheelLogo || DEFAULT_LOGO} />
                 </div>
             </div>
 
@@ -377,6 +385,7 @@ const Stage = ({
 const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean; sessionId?: string }) => {
     const [sequentialDisplay, setSequentialDisplay] = useState<SequentialDisplay | null>(null);
     const [bgImage, setBgImage] = useState(DEFAULT_BG);
+    const [bgEffects, setBgEffects] = useState<BackgroundEffects>(DEFAULT_BACKGROUND_EFFECTS);
     const [theme, setTheme] = useState(DEFAULT_THEME);
     const themeRef = useRef(theme);
     themeRef.current = theme;
@@ -399,6 +408,8 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
     const [spotlightWinners, setSpotlightWinners] = useState<any[] | null>(null);
     const [maskId, setMaskId] = useState(false);
     const [showWinnerOrder, setShowWinnerOrder] = useState(false);
+    const [congratsText, setCongratsText] = useState('');
+    const [wheelLogo, setWheelLogo] = useState('');
     const spinIntervalRef = useRef<any>(null);
 
     useEffect(() => {
@@ -539,19 +550,25 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             const state = loadOfflineState();
             setBgImage(state.bgImage);
             setTheme(safeTheme(state.theme));
+            setBgEffects(normalizeBackgroundEffects(state.bgEffects));
             setPrize(state.prize);
             setWinners(state.winners);
             setMaskId(state.maskId);
             setShowWinnerOrder(state.numberMultiWinners);
+            setCongratsText(state.congratsText || '');
+            setWheelLogo(state.wheelLogo || '');
             const unsubscribe = subscribeOffline((message) => {
                 if (message.type === 'state') {
                     const data = message.payload;
                     if (data.bgImage !== undefined) setBgImage(data.bgImage);
                     if (data.theme !== undefined) setTheme(safeTheme(data.theme));
+                if (data.bgEffects !== undefined) setBgEffects(previous => { const next = normalizeBackgroundEffects(data.bgEffects); return sameBackgroundEffects(previous, next) ? previous : next; });
                     if (data.prize !== undefined) setPrize(data.prize);
                     if (data.winners !== undefined) setWinners(data.winners);
                     if (data.maskId !== undefined) setMaskId(data.maskId);
                     if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
+                    if (data.congratsText !== undefined) setCongratsText(data.congratsText);
+                    if (data.wheelLogo !== undefined) setWheelLogo(data.wheelLogo);
                 }
                 if (message.type === 'command') handleCommand(message.payload);
             });
@@ -564,10 +581,13 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             if (!active || !exists) return;
             onStateChange((data) => {
                 if (data.bgImage !== undefined) setBgImage(data.bgImage);
-                    if (data.theme !== undefined) setTheme(safeTheme(data.theme));
+                if (data.theme !== undefined) setTheme(safeTheme(data.theme));
+                setBgEffects(previous => { const next = normalizeBackgroundEffects(data.bgEffects); return sameBackgroundEffects(previous, next) ? previous : next; });
                 if (data.prize !== undefined) setPrize(data.prize);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
+                if (data.congratsText !== undefined) setCongratsText(data.congratsText);
+                if (data.wheelLogo !== undefined) setWheelLogo(data.wheelLogo);
             });
             onWinnersChange((w) => setWinners(w));
             onCommandChange(handleCommand);
@@ -582,7 +602,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
     }, []);
 
     return (
-        <div className="theme-surface relative w-screen h-screen overflow-hidden bg-cover bg-center flex items-center justify-center" style={themeStyle(theme, bgImage)}>
+        <div className="theme-bg theme-surface relative w-screen h-screen overflow-hidden bg-cover bg-center flex items-center justify-center" style={{ ...themeStyle(theme, bgImage), ...backgroundEffectStyle(bgEffects) }}>
             <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
             <BrandBadge />
             {overlayState === 'none' && (
@@ -599,11 +619,12 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                     multiDisplayIds={multiDisplayIds}
                     showWinnerOrder={showWinnerOrder}
                     sequentialDisplay={sequentialDisplay}
+                    wheelLogo={wheelLogo}
                 />
             )}
 
             {overlayState === 'prize' && (
-                <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center animate-fade-in" style={themeStyle(theme, DEFAULT_BG)}>
+                <div className="theme-bg fixed inset-0 z-[9999] flex flex-col items-center justify-center animate-fade-in" style={themeStyle(theme, DEFAULT_BG)}>
                     <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                     <div className="relative w-[50vh] h-[50vh] mb-10">
                         <div className="absolute inset-0 bg-red-500 rounded-full filter blur-3xl opacity-30"></div>
@@ -617,7 +638,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             )}
 
             {overlayState === 'winners' && (
-                <div className="fixed inset-0 bg-cover bg-center backdrop-blur-xl z-[9999] flex flex-col items-center p-10 animate-fade-in" style={themeStyle(theme, bgImage)}>
+                <div className="theme-bg fixed inset-0 bg-cover bg-center backdrop-blur-xl z-[9999] flex flex-col items-center p-10 animate-fade-in" style={themeStyle(theme, bgImage)}>
                     <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                     <h1 className="text-4xl md:text-5xl font-extrabold text-yellow-300 neon-text-gold uppercase mb-16 flex items-center gap-4 bg-black/40 border border-red-500/50 px-8 py-4 rounded-full shadow-[0_0_30px_rgba(255,40,40,0.4)]">
                         <i className="fa-solid fa-list"></i> XIN CHÚC MỪNG
@@ -647,7 +668,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
             )}
 
             {/* Winner Modal */}
-            <div className={`fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)}>
+            <div className={`theme-bg fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)}>
                 <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                 <div className={`relative z-10 -translate-y-5 p-8 max-w-6xl w-[90%] max-h-[90vh] overflow-y-auto text-center transform transition-transform duration-500 ${showModal ? 'scale-100' : 'scale-75'}`}>
                     <div className={`flex flex-col items-center justify-center ${modalWinners.length > 1 ? 'gap-2' : 'gap-6'}`}>
@@ -655,7 +676,7 @@ const ProjectorView = ({ offline = false, sessionId = '' }: { offline?: boolean;
                             Xin chúc mừng
                         </div>
                         <FitText className={`font-extrabold text-white uppercase display-text animate-fade-down ${modalWinners.length > 1 ? 'text-[1.95rem] md:text-[3.25rem] mb-1' : 'text-[3.25rem] md:text-[4.88rem] mb-4'}`}>
-                            {modalWinners.length > 1 ? 'THÀNH VIÊN S-STUDENT' : prize.name}
+                            {modalWinners.length > 1 || prize.name === DEFAULT_CONGRATS ? (congratsText.trim() || DEFAULT_CONGRATS) : prize.name}
                         </FitText>
                         {(modalWinners.length > 1 ? modalWinners : [modalData]).map((winner, index) => (
                             <div key={index} className={`w-full ${showWinnerOrder && modalWinners.length > 1 ? 'grid grid-cols-[45px_minmax(0,1fr)] items-center gap-x-4' : 'flex flex-col items-center'}`}>
@@ -687,12 +708,27 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     const [maskId, setMaskId] = useState(false);
     const [showWinnerOrder, setShowWinnerOrder] = useState(false);
     const [removeWinner, setRemoveWinner] = useState(true);
+    const [congratsText, setCongratsText] = useState('');
+    const [wheelLogo, setWheelLogo] = useState('');
     const [winnerCount, setWinnerCount] = useState(1);
     const [spinDuration, setSpinDuration] = useState(10);
     const [bgImage, setBgImage] = useState(DEFAULT_BG);
+    const [bgEffects, setBgEffects] = useState<BackgroundEffects>(DEFAULT_BACKGROUND_EFFECTS);
+    const [bgEffectsDraft, setBgEffectsDraft] = useState<BackgroundEffects>(DEFAULT_BACKGROUND_EFFECTS);
+    const [effectsSaving, setEffectsSaving] = useState(false);
+    const [effectsSaved, setEffectsSaved] = useState(false);
+    const [effectsError, setEffectsError] = useState('');
+    const effectsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => setBgEffectsDraft(bgEffects), [bgEffects]);
+    useEffect(() => () => { if (effectsTimer.current) clearTimeout(effectsTimer.current); }, []);
     const [theme, setTheme] = useState(DEFAULT_THEME);
     const [themeDraft, setThemeDraft] = useState(DEFAULT_THEME);
     const [themeError, setThemeError] = useState('');
+    const [themeSaved, setThemeSaved] = useState(false);
+    const [themeSaving, setThemeSaving] = useState(false);
+    const themeSavedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (themeSavedTimer.current) clearTimeout(themeSavedTimer.current); }, []);
+    const [bgError, setBgError] = useState('');
     useEffect(() => setThemeDraft(theme), [theme]);
     const themeRef = useRef(theme);
     themeRef.current = theme;
@@ -752,23 +788,29 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             syncImportData(hasOfflineState() ? state.candidates : '');
             setBgImage(state.bgImage || DEFAULT_BG);
             setTheme(safeTheme(state.theme));
+            setBgEffects(normalizeBackgroundEffects(state.bgEffects));
             setPrize(state.prize);
             setRemoveWinner(state.removeWinner);
             setMaskId(state.maskId);
             setShowWinnerOrder(state.numberMultiWinners);
             setSequentialMode(state.sequentialMultiWinners);
+            setCongratsText(state.congratsText || '');
+            setWheelLogo(state.wheelLogo || '');
             return subscribeOffline((message) => {
                 if (message.type !== 'state') return;
                 const data = message.payload;
                 if (data.winners !== undefined) setWinners(data.winners);
                 if (data.candidates !== undefined) syncImportData(data.candidates);
                 if (data.bgImage !== undefined) setBgImage(data.bgImage);
-                    if (data.theme !== undefined) setTheme(safeTheme(data.theme));
+                if (data.theme !== undefined) setTheme(safeTheme(data.theme));
+                if (data.bgEffects !== undefined) setBgEffects(previous => { const next = normalizeBackgroundEffects(data.bgEffects); return sameBackgroundEffects(previous, next) ? previous : next; });
                 if (data.prize !== undefined) setPrize(data.prize);
                 if (data.removeWinner !== undefined) setRemoveWinner(data.removeWinner);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
                 if (data.sequentialMultiWinners !== undefined) setSequentialMode(data.sequentialMultiWinners);
+                if (data.congratsText !== undefined) setCongratsText(data.congratsText);
+                if (data.wheelLogo !== undefined) setWheelLogo(data.wheelLogo);
             });
         }
 
@@ -779,10 +821,13 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             onWinnersChange((w) => setWinners(w));
             onStateChange((data) => {
                 setTheme(safeTheme(data.theme));
+                setBgEffects(previous => { const next = normalizeBackgroundEffects(data.bgEffects); return sameBackgroundEffects(previous, next) ? previous : next; });
                 setBgImage(data.bgImage || DEFAULT_BG);
                 if (data.maskId !== undefined) setMaskId(data.maskId);
                 if (data.numberMultiWinners !== undefined) setShowWinnerOrder(data.numberMultiWinners);
                 if (data.sequentialMultiWinners !== undefined) setSequentialMode(data.sequentialMultiWinners);
+                if (data.congratsText !== undefined) setCongratsText(data.congratsText);
+                if (data.wheelLogo !== undefined) setWheelLogo(data.wheelLogo);
             });
         }).catch(() => undefined);
         return () => { active = false; detachListeners(); };
@@ -1129,6 +1174,64 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
         }, 300);
     };
 
+    const saveTheme = async (color: string) => {
+        if (themeSaving) return;
+        if (themeSavedTimer.current) clearTimeout(themeSavedTimer.current);
+        setThemeError('');
+        setThemeSaved(false);
+        setThemeSaving(true);
+        try {
+            if (offline) {
+                updateOfflineState({ theme: color });
+                if (loadOfflineState().theme !== color) throw new Error('Could not save theme');
+            } else await updateStateField('theme', color);
+            setTheme(color);
+            setThemeDraft(color);
+            setThemeSaved(true);
+            themeSavedTimer.current = setTimeout(() => setThemeSaved(false), 2500);
+        } catch {
+            setThemeError('Không thể lưu màu giao diện.');
+        } finally {
+            setThemeSaving(false);
+        }
+    };
+
+    const saveBackgroundEffects = async (value: BackgroundEffects) => {
+        if (effectsSaving) return;
+        if (effectsTimer.current) clearTimeout(effectsTimer.current);
+        setEffectsSaved(false);
+        setEffectsError('');
+        setEffectsSaving(true);
+        const next = normalizeBackgroundEffects(value);
+        try {
+            if (offline) {
+                updateOfflineState({ bgEffects: next });
+                if (!sameBackgroundEffects(normalizeBackgroundEffects(loadOfflineState().bgEffects), next)) throw new Error('Could not save background effects');
+            } else await updateStateField('bgEffects', next);
+            setBgEffects(previous => sameBackgroundEffects(previous, next) ? previous : next);
+            setBgEffectsDraft(next);
+            setEffectsSaved(true);
+            effectsTimer.current = setTimeout(() => setEffectsSaved(false), 2500);
+        } catch {
+            setEffectsError('Không thể lưu hiệu ứng ảnh nền.');
+        } finally {
+            setEffectsSaving(false);
+        }
+    };
+
+    const resetBackground = async () => {
+        setBgError('');
+        try {
+            if (offline) updateOfflineState({ bgImage: DEFAULT_BG });
+            else await updateStateField('bgImage', DEFAULT_BG);
+            setBgImage(DEFAULT_BG);
+            const input = document.getElementById('bgInput') as HTMLInputElement | null;
+            if (input) input.value = '';
+        } catch {
+            setBgError('Không thể khôi phục ảnh nền.');
+        }
+    };
+
     const handleBgUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             const reader = new FileReader();
@@ -1140,6 +1243,33 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             };
             reader.readAsDataURL(e.target.files[0]);
         }
+    };
+
+    const saveDisplayField = (field: 'congratsText' | 'wheelLogo', value: string) => {
+        if (field === 'congratsText') setCongratsText(value); else setWheelLogo(value);
+        if (offline) updateOfflineState({ [field]: value });
+        else updateStateField(field, value);
+    };
+
+    const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+                const max = 256;
+                const scale = Math.min(1, max / Math.max(img.width, img.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.width * scale));
+                canvas.height = Math.max(1, Math.round(img.height * scale));
+                canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+                saveDisplayField('wheelLogo', canvas.toDataURL('image/png'));
+            };
+            img.src = String(ev.target?.result);
+        };
+        reader.readAsDataURL(file);
     };
 
     const handleSoundUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1349,7 +1479,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
     };
 
     return (
-        <div className="theme-surface relative flex flex-col h-screen overflow-hidden bg-cover bg-center transition-all duration-500" style={themeStyle(theme, bgImage)}>
+        <div className="theme-bg theme-surface relative flex flex-col h-screen overflow-hidden bg-cover bg-center transition-all duration-500" style={{ ...themeStyle(theme, bgImage), ...backgroundEffectStyle(bgEffectsDraft) }}>
             <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
             <BrandBadge />
             {/* Top Nav */}
@@ -1377,7 +1507,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
 
             <div className="flex-grow flex items-center justify-center p-4 relative w-full h-full">
                 {/* Settings View */}
-                <div className={`w-full max-w-5xl h-[85vh] overflow-y-auto glass-panel rounded-3xl p-8 flex flex-col gap-6 relative z-10 animate-fade-in ${activeTab === 'settings' ? 'block' : 'hidden'}`}>
+                <div className={`settings-theme w-full max-w-5xl h-[85vh] overflow-y-auto glass-panel rounded-3xl p-8 flex flex-col gap-6 relative z-10 animate-fade-in ${activeTab === 'settings' ? 'block' : 'hidden'}`}>
                     <div className="flex items-center justify-between border-b border-gray-200 pb-4">
                         <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
                             <i className="fa-solid fa-sliders text-red-600"></i> Thiết lập sự kiện
@@ -1387,7 +1517,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                             {!offline && <button onClick={exitSession} className="text-xs px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full border border-gray-300 transition-colors flex items-center gap-1" title="Thoát phiên quay số">
                                 <i className="fa-solid fa-right-from-bracket"></i> Thoát phiên
                             </button>}
-                            <button onClick={softReset} className="text-xs px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-full border border-red-300 transition-colors flex items-center gap-1 font-bold" title="Làm mới và xóa dữ liệu tham gia">
+                            <button onClick={softReset} className="theme-danger text-xs px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-full border border-red-300 transition-colors flex items-center gap-1 font-bold" title="Làm mới và xóa dữ liệu tham gia">
                                 <i className="fa-solid fa-rotate"></i> Làm mới
                             </button>
                             <button onClick={exportSystemLogs} className="text-xs px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full border border-gray-300 transition-colors flex items-center gap-1" title="Tải file nhật ký hệ thống">
@@ -1396,7 +1526,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 min-h-0 overflow-visible">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 flex-none overflow-visible">
                         <div className="flex flex-col gap-4 h-auto overflow-visible pr-2">
                             <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
                                 <label className="block text-sm font-semibold text-gray-700 mb-2">1. Cấu hình chung:</label>
@@ -1430,35 +1560,64 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                     <input id="spin-duration" type="range" min="3" max="10" step="1" value={spinDuration} onChange={e => setSpinDuration(Number(e.target.value))} className="w-full accent-red-600" />
                                     <div className="flex justify-between text-xs text-gray-500"><span>3 giây</span><span>10 giây</span></div>
                                 </div>
+                                <div className="mb-3 rounded-xl border border-gray-200 bg-white px-3 py-3">
+                                    <label htmlFor="congrats-text" className="mb-1 block text-sm font-semibold text-gray-700">Câu chúc mừng</label>
+                                    <input id="congrats-text" type="text" value={congratsText} placeholder={DEFAULT_CONGRATS} onChange={e => saveDisplayField('congratsText', e.target.value)} className="h-9 w-full rounded-lg border border-gray-300 px-3 text-sm uppercase text-gray-800 outline-none focus:border-red-400" />
+                                    <p className="mt-1 text-[10px] italic text-gray-400">Để trống để dùng mặc định "{DEFAULT_CONGRATS}".</p>
+                                    <span className="mb-1 mt-3 block text-sm font-semibold text-gray-700">Logo giữa vòng quay</span>
+                                    <div className="flex items-center gap-2">
+                                        <img src={wheelLogo || DEFAULT_LOGO} alt="Logo" className="h-10 w-10 rounded-full border border-gray-200 bg-white object-contain" />
+                                        <input type="file" id="logoInput" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                                        <label htmlFor="logoInput" className="flex-grow cursor-pointer rounded-full border border-gray-300 bg-white py-2 text-center text-sm font-medium text-gray-700 hover:border-red-300 hover:bg-red-50">
+                                            <i className="fa-solid fa-image mr-1"></i> Đổi logo
+                                        </label>
+                                        <button type="button" onClick={() => saveDisplayField('wheelLogo', '')} disabled={!wheelLogo} className="min-w-[44px] rounded-full border border-gray-300 bg-white px-3 py-2 hover:border-red-300 hover:bg-red-50 disabled:opacity-40" title="Về logo mặc định">
+                                            <i className="fa-solid fa-rotate-left"></i>
+                                        </button>
+                                    </div>
+                                </div>
                                 <div className="mb-4 rounded-xl border border-gray-200 bg-white p-3">
                                     <div className="mb-2 text-sm font-semibold text-gray-700">Màu giao diện</div>
                                     <div className="flex flex-wrap items-center gap-2">
-                                        {THEME_PRESETS.map(preset => <button key={preset.color} type="button" title={preset.name} aria-label={preset.name} aria-pressed={themeDraft.toLowerCase() === preset.color} onClick={() => setThemeDraft(preset.color)} className="h-9 w-9 rounded-full border-2 border-white shadow ring-1 ring-gray-300 aria-pressed:ring-2 aria-pressed:ring-gray-900" style={{ backgroundColor: preset.color }} />)}
+                                        {THEME_PRESETS.map(preset => <button key={preset.color} type="button" disabled={themeSaving} title={preset.name} aria-label={preset.name} aria-pressed={themeDraft.toLowerCase() === preset.color} onClick={() => { setThemeSaved(false); setThemeDraft(preset.color); }} className="h-9 w-9 rounded-full border-2 border-white shadow ring-1 ring-gray-300 aria-pressed:ring-2 aria-pressed:ring-gray-900" style={{ backgroundColor: preset.color }} />)}
                                         <label className="flex items-center gap-2 text-sm text-gray-700">Tùy chỉnh
-                                            <input aria-label="Màu tùy chỉnh" type="color" value={themeDraft} onChange={event => setThemeDraft(event.target.value)} className="h-9 w-10 cursor-pointer rounded border border-gray-300 bg-white p-1" />
+                                            <input aria-label="Màu tùy chỉnh" type="color" disabled={themeSaving} value={themeDraft} onChange={event => { setThemeSaved(false); setThemeDraft(event.target.value); }} className="h-9 w-10 cursor-pointer rounded border border-gray-300 bg-white p-1" />
                                         </label>
                                     </div>
                                     <div className="mt-3 flex items-center gap-3 rounded-lg bg-slate-950 p-3" style={{ '--theme': themeDraft } as React.CSSProperties}>
                                         <div aria-hidden="true" className="h-12 w-12 rounded-full border-2" style={{ borderColor: themeDraft, background: `repeating-conic-gradient(${themeDraft} 0deg 30deg, #070c18 30deg 60deg)`, boxShadow: `0 0 12px ${themeDraft}` }} />
-                                        <span className="flex-1 text-sm font-bold text-white">VHWS LuckyDraw</span>
-                                        <button type="button" className="rounded-full px-4 py-2 text-sm font-bold text-white" style={{ backgroundColor: themeDraft }} onClick={async () => {
-                                            setThemeError('');
-                                            try {
-                                                if (offline) updateOfflineState({ theme: themeDraft });
-                                                else await updateStateField('theme', themeDraft);
-                                                setTheme(themeDraft);
-                                            } catch {
-                                                setThemeError('Không thể lưu màu giao diện.');
-                                            }
-                                        }}>Áp dụng</button>
+                                        <span className="flex-1 text-sm font-bold text-white">LuckyDraw</span>
+                                        <button type="button" className="theme-preview-apply rounded-full px-4 py-2 text-sm font-bold text-white" style={{ backgroundColor: themeDraft }} disabled={themeSaving} onClick={() => saveTheme(themeDraft)} aria-live="polite">{themeSaving ? 'Đang lưu…' : themeSaved ? '✓ Đã áp dụng' : 'Áp dụng'}</button>
                                     </div>
+                                    <button type="button" disabled={themeSaving} onClick={() => saveTheme(DEFAULT_THEME)} className="mt-3 text-sm font-semibold text-gray-600 hover:text-red-700">Khôi phục màu gốc</button>
                                     {themeError && <p role="alert" className="mt-2 text-sm text-red-700">{themeError}</p>}
+
                                 </div>
                                 <div className="relative mb-3">
-                                    <input type="file" id="bgInput" accept="image/*" className="hidden" onChange={handleBgUpload} />
-                                    <label htmlFor="bgInput" className="cursor-pointer w-full flex items-center justify-center gap-2 bg-white text-gray-700 border border-gray-300 hover:border-red-300 hover:bg-red-50 transition-all py-2 rounded-full text-sm font-medium shadow-sm">
-                                        <i className="fa-solid fa-image"></i> Đổi ảnh nền
-                                    </label>
+                                    <div className="flex gap-2">
+                                        <input type="file" id="bgInput" accept="image/*" className="hidden" onChange={handleBgUpload} />
+                                        <label htmlFor="bgInput" className="cursor-pointer min-w-0 flex-1 flex items-center justify-center gap-2 bg-white text-gray-700 border border-gray-300 hover:border-red-300 hover:bg-red-50 transition-all py-2 rounded-full text-sm font-medium shadow-sm">
+                                            <i className="fa-solid fa-image"></i> Đổi ảnh nền
+                                        </label>
+                                        <button type="button" onClick={resetBackground} disabled={bgImage === DEFAULT_BG} aria-label="Khôi phục ảnh nền gốc" title="Khôi phục ảnh nền gốc" className="shrink-0 rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:border-red-300 hover:bg-red-50 disabled:opacity-40">
+                                            Về ảnh gốc
+                                        </button>
+                                    </div>
+                                    {bgError && <p role="alert" className="mt-2 text-sm text-red-700">{bgError}</p>}
+                                </div>
+
+                                <div className="mb-3 rounded-xl border border-gray-200 bg-white p-3">
+                                    <div className="mb-3 text-sm font-semibold text-gray-700">Hiệu ứng ảnh nền</div>
+                                    <label htmlFor="background-blur" className="flex justify-between text-sm text-gray-700"><span>Làm mờ</span><span>{bgEffectsDraft.blur}px</span></label>
+                                    <input id="background-blur" type="range" min="0" max="20" step="1" value={bgEffectsDraft.blur} disabled={effectsSaving} onChange={event => { setEffectsSaved(false); setBgEffectsDraft(previous => ({ ...previous, blur: Number(event.target.value) })); }} className="mb-3 w-full accent-red-600" />
+                                    <label htmlFor="background-opacity" className="flex justify-between text-sm text-gray-700"><span>Độ đậm</span><span>{bgEffectsDraft.opacity}%</span></label>
+                                    <input id="background-opacity" type="range" min="0" max="100" step="5" value={bgEffectsDraft.opacity} disabled={effectsSaving} onChange={event => { setEffectsSaved(false); setBgEffectsDraft(previous => ({ ...previous, opacity: Number(event.target.value) })); }} className="mb-3 w-full accent-red-600" />
+                                    <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={bgEffectsDraft.grayscale} disabled={effectsSaving} onChange={event => { setEffectsSaved(false); setBgEffectsDraft(previous => ({ ...previous, grayscale: event.target.checked })); }} className="h-4 w-4 accent-red-600" /> Đen trắng</label>
+                                    <div className="mt-3 flex flex-wrap gap-2">
+                                        <button type="button" disabled={effectsSaving} onClick={() => saveBackgroundEffects(bgEffectsDraft)} className="rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" aria-live="polite">{effectsSaving ? 'Đang lưu…' : effectsSaved ? '✓ Đã áp dụng' : 'Áp dụng hiệu ứng'}</button>
+                                        <button type="button" disabled={effectsSaving} onClick={() => saveBackgroundEffects(DEFAULT_BACKGROUND_EFFECTS)} className="rounded-full border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 disabled:opacity-60">Khôi phục</button>
+                                    </div>
+                                    {effectsError && <p role="alert" className="mt-2 text-sm text-red-700">{effectsError}</p>}
                                 </div>
 
                                 <div className="relative pt-2 border-t border-gray-200">
@@ -1548,7 +1707,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                     <div className="text-[10px] uppercase text-red-600">Còn lại</div>
                                     <div className="text-xl font-bold text-gray-900">{remainingCount}</div>
                                 </div>
-                                <button type="button" onClick={() => { setShowDuplicateOnly(value => !value); setCurrentPage(1); }} disabled={!duplicateIds.length} aria-pressed={showDuplicateOnly && duplicateIds.length > 0} title={showDuplicateOnly ? 'Hiện toàn bộ danh sách' : 'Chỉ hiện các dòng có ID trùng'} className={`rounded-lg border px-3 py-2 text-left disabled:cursor-default ${duplicateIds.length ? 'cursor-pointer border-red-200 bg-red-50 hover:bg-red-100' : 'border-gray-200 bg-gray-50'}`}>
+                                <button type="button" onClick={() => { setShowDuplicateOnly(value => !value); setCurrentPage(1); }} disabled={!duplicateIds.length} aria-pressed={showDuplicateOnly && duplicateIds.length > 0} title={showDuplicateOnly ? 'Hiện toàn bộ danh sách' : 'Chỉ hiện các dòng có ID trùng'} className={`theme-warning rounded-lg border px-3 py-2 text-left disabled:cursor-default ${duplicateIds.length ? 'cursor-pointer border-red-200 bg-red-50 hover:bg-red-100' : 'border-gray-200 bg-gray-50'}`}>
                                     <div className={`text-[10px] uppercase ${duplicateIds.length ? 'text-red-600' : 'text-gray-500'}`}>{showDuplicateOnly && duplicateIds.length ? 'Đang lọc ID trùng' : 'ID trùng'}</div>
                                     <div className={`text-xl font-bold ${duplicateIds.length ? 'text-red-900' : 'text-gray-700'}`}>{duplicateIds.length}</div>
                                 </button>
@@ -1566,7 +1725,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                     </thead>
                                     <tbody>
                                         {paginatedCandidates.map(({ candidate, index }) => (
-                                            <tr key={index} className={`border-t border-gray-200 ${duplicateRowIndexes.has(index) ? 'bg-red-50' : ''}`}>
+                                            <tr key={index} className={`theme-warning border-t border-gray-200 ${duplicateRowIndexes.has(index) ? 'bg-red-50' : ''}`}>
                                                 <td className="p-1 align-top">
                                                     <input
                                                         aria-label={`ID dòng ${index + 1}`}
@@ -1587,7 +1746,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                                     />
                                                 </td>
                                                 <td className="p-1 text-center align-top">
-                                                    <button type="button" onClick={() => removeCandidateRow(index)} className="rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50" aria-label={`Xóa dòng ${index + 1}`}>
+                                                    <button type="button" onClick={() => removeCandidateRow(index)} className="theme-danger rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50" aria-label={`Xóa dòng ${index + 1}`}>
                                                         Xóa
                                                     </button>
                                                 </td>
@@ -1610,7 +1769,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                             </div>}
                             <p className="mt-2 text-[11px] text-gray-500">Bật “Che ID” sẽ giữ 3 ký tự đầu và 4 ký tự cuối. Dữ liệu gốc vẫn dùng để quay số.</p>
                             <div className="flex gap-2 mt-2">
-                                <button onClick={resetCandidateData} className="text-xs text-red-500 hover:underline">Reset data</button>
+                                <button onClick={resetCandidateData} className="theme-danger text-xs text-red-500 hover:underline">Reset data</button>
                                 <button onClick={addCandidateRow} className="text-xs text-red-600 hover:underline">Thêm dòng</button>
                                 <button onClick={() => { syncImportData(SAMPLE_DATA_STR); if (offline) updateOfflineState({ candidates: SAMPLE_DATA_STR }); addLog("ADD_SAMPLE", "Thêm dữ liệu mẫu."); }} className="text-xs text-red-600 hover:underline ml-auto">Mẫu</button>
                             </div>
@@ -1640,7 +1799,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                                     <p className="mt-2 text-[11px] text-gray-500">Dán riêng từng cột từ Excel. Dòng ID thứ nhất ghép với họ tên thứ nhất.</p>
                                     <div className="flex gap-2 mt-2">
                                         <button onClick={applyData} className="rounded-full bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800">Apply data</button>
-                                        <button onClick={resetCandidateData} className="text-xs text-red-500 hover:underline">Reset data</button>
+                                        <button onClick={resetCandidateData} className="theme-danger text-xs text-red-500 hover:underline">Reset data</button>
                                         <button onClick={() => { syncImportData(SAMPLE_DATA_STR); if (offline) updateOfflineState({ candidates: SAMPLE_DATA_STR }); addLog("ADD_SAMPLE", "Thêm dữ liệu mẫu."); }} className="text-xs text-red-600 hover:underline ml-auto">Mẫu</button>
                                     </div>
                                 </>
@@ -1670,6 +1829,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                         multiDisplayIds={multiDisplayIds}
                         showWinnerOrder={showWinnerOrder}
                         sequentialDisplay={sequentialDisplay}
+                        wheelLogo={wheelLogo}
                     />
                 </div>
 
@@ -1730,7 +1890,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
             </div>
 
             {/* Winner Modal */}
-            <div className={`fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal && activeTab === 'stage' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)} onClick={handleCloseModal}>
+            <div className={`theme-bg fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-500 bg-cover bg-center ${showModal && activeTab === 'stage' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={themeStyle(theme, bgImage)} onClick={handleCloseModal}>
                 <div className="absolute inset-0 bg-cover bg-center pointer-events-none mix-blend-screen" style={{ backgroundImage: "url('/particles.png')" }}></div>
                 <div className={`relative z-10 -translate-y-5 p-8 max-w-4xl w-[90%] max-h-[90vh] overflow-y-auto text-center transform transition-transform duration-500 ${showModal && activeTab === 'stage' ? 'scale-100' : 'scale-75'}`} onClick={e => e.stopPropagation()}>
                     <div className={`flex flex-col items-center justify-center ${modalWinners.length > 1 ? 'gap-2' : 'gap-4'}`}>
@@ -1738,7 +1898,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                             Xin chúc mừng
                         </div>
                         <FitText className={`font-extrabold text-white uppercase display-text animate-fade-down ${modalWinners.length > 1 ? 'text-[1.95rem] md:text-[3.25rem] mb-1' : 'text-[2.44rem] md:text-[4.06rem] mb-2'}`}>
-                            THÀNH VIÊN S-STUDENT
+                            {congratsText.trim() || DEFAULT_CONGRATS}
                         </FitText>
                         {(modalWinners.length > 1 ? modalWinners : [modalData]).map((winner, index) => (
                             <div key={index} className={`w-full ${showWinnerOrder && modalWinners.length > 1 ? 'grid grid-cols-[45px_minmax(0,1fr)] items-center gap-x-4' : `flex flex-col items-center ${modalWinners.length > 1 ? 'gap-1' : ''}`}`}>
@@ -1780,19 +1940,19 @@ const SessionGate = ({ onEnter }: { onEnter: (code: string) => void }) => {
             setError('Không thể kết nối Firebase. Kiểm tra kết nối hoặc quyền truy cập.');
         } finally { setBusy(false); }
     };
-    return <main className="vhws-session-gate min-h-screen flex items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,#2a0202_0%,#120000_55%,#000000_100%)] p-6 text-white">
+    return <main className="min-h-screen flex items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,#2a0202_0%,#120000_55%,#000000_100%)] p-6 text-white">
         <section className="w-full max-w-md rounded-3xl border border-white/15 bg-black/40 p-8 text-white shadow-2xl backdrop-blur-md">
-            <div className="vhws-gate-lockup"><img src="/brand/vhws-mark-white.svg" alt="" /><h1>VHWS LuckyDraw</h1></div>
+            <div className="vhws-gate-lockup"><img src="/brand/vhws-mark-white.svg" alt="" /><h1>LuckyDraw</h1></div>
             <p className="mt-2 text-white/70">Tạo phiên riêng hoặc nhập mã để tham gia.</p>
             {!mode ? <div className="mt-7 grid gap-3">
-                <button onClick={() => setMode('create')} className="vhws-gate-primary rounded-xl bg-red-700 px-5 py-3 font-bold text-white">Tạo phiên quay số</button>
+                <button onClick={() => setMode('create')} className="rounded-xl bg-red-700 px-5 py-3 font-bold text-white">Tạo phiên quay số</button>
                 <button onClick={() => setMode('join')} className="rounded-xl border border-white/30 bg-white/5 px-5 py-3 font-bold text-white hover:bg-white/10">Tham gia phiên</button>
             </div> : <form onSubmit={submit} className="mt-7 grid gap-4">
                 <label className="font-semibold">{mode === 'create' ? 'Đặt mã phiên' : 'Nhập mã phiên'}
                     <input autoFocus value={code} onChange={event => setCode(event.target.value.replace(/[^a-z0-9_.-]/gi, '').toUpperCase())} className="mt-2 w-full rounded-xl border border-white/30 bg-black/30 px-4 py-3 text-white uppercase tracking-[0.25em] outline-none placeholder:text-white/40 focus:border-red-500" placeholder="VD: 01_APL.1026_50-023_2" />
                 </label>
                 {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
-                <button disabled={busy} className="vhws-gate-primary rounded-xl bg-red-700 px-5 py-3 font-bold text-white disabled:opacity-60">{busy ? 'Đang xử lý…' : mode === 'create' ? 'Tạo và vào phiên' : 'Tham gia'}</button>
+                <button disabled={busy} className="rounded-xl bg-red-700 px-5 py-3 font-bold text-white disabled:opacity-60">{busy ? 'Đang xử lý…' : mode === 'create' ? 'Tạo và vào phiên' : 'Tham gia'}</button>
                 <button type="button" onClick={() => { setMode(null); setError(''); }} className="text-sm font-semibold text-white/70">Quay lại</button>
             </form>}
         </section>

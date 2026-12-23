@@ -495,7 +495,11 @@ const AdminPanel = ({ sessionId = '' }: { sessionId?: string }) => {
             {/* Sidebar */}
             <aside className="admin-sidebar">
                 <div className="sidebar-brand">
-                    <h1 className="brand-title">Admin Control</h1>
+                    <img className="brand-icon" src="/brand/vhws-icon.svg" alt="" />
+                    <div className="brand-lockup">
+                        <div className="brand-title">VHWS</div>
+                        <div className="brand-sub">LuckyDraw</div>
+                    </div>
                 </div>
 
                 <nav className="sidebar-nav">
@@ -522,7 +526,7 @@ const AdminPanel = ({ sessionId = '' }: { sessionId?: string }) => {
                 </nav>
 
                 <div className="sidebar-footer">
-                    <div className="mobile-header-title">Admin Control</div>
+                    <div className="mobile-header-title">VHWS LuckyDraw</div>
                     <div className={`status-badge ${connected ? 'online' : 'offline'}`}>
                         <span className="status-dot"></span>
                         <span>{connected ? 'Đã kết nối' : 'Mất kết nối'}</span>

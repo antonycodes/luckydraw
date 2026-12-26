@@ -495,7 +495,7 @@ const AdminPanel = ({ sessionId = '' }: { sessionId?: string }) => {
             {/* Sidebar */}
             <aside className="admin-sidebar">
                 <div className="sidebar-brand">
-                    <img className="brand-icon" src="/brand/vhws-icon.svg" alt="" />
+                    <img className="brand-icon" src="/brand/luckydraw-icon.png" alt="" />
                     <div className="brand-lockup">
                         <div className="brand-title">VHWS</div>
                         <div className="brand-sub">LuckyDraw</div>

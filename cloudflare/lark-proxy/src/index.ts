@@ -8,17 +8,17 @@ interface Env {
 }
 
 const FIELD_IDS = {
-  workshop: 'fld3Z7MnaB',
-  name: 'fldtDlmW1w',
-  phone: 'fldlRDbj9a',
-  studentId: 'fldv64kybI',
+  workshop: 'fldjSiDPAQ',
+  name: 'fld84OqEVA',
+  phone: 'fldykm5Qfw',
+  studentId: 'fldj3vPov5',
 } as const;
 
 const FIELD_NAMES = {
-  workshop: 'Mã Workshop',
-  name: 'Họ và tên của bạn là',
+  workshop: 'Mã event',
+  name: 'Họ và tên',
   phone: 'Số điện thoại liên hệ',
-  studentId: 'Mã số học sinh/sinh viên',
+  studentId: 'Mã số sinh viên',
 } as const;
 
 const json = (body: unknown, status = 200, origin = '') => new Response(JSON.stringify(body), {
@@ -35,8 +35,14 @@ const json = (body: unknown, status = 200, origin = '') => new Response(JSON.str
 
 const cellText = (value: unknown): string => {
   if (typeof value === 'string' || typeof value === 'number') return String(value).trim();
-  if (Array.isArray(value)) return value.map(cellText).filter(Boolean).join(', ');
+  if (Array.isArray(value)) {
+    // records/search returns text cells as segments that must be glued back together.
+    const segments = value.every(item => item?.type === 'text' || item?.type === 'url' || item?.type === 'mention');
+    return value.map(cellText).filter(Boolean).join(segments ? '' : ', ').trim();
+  }
   if (value && typeof value === 'object' && 'text' in value) return cellText((value as { text: unknown }).text);
+  // formula and lookup cells are wrapped as { type, value }.
+  if (value && typeof value === 'object' && 'value' in value) return cellText((value as { value: unknown }).value);
   return '';
 };
 
@@ -54,16 +60,24 @@ async function larkJson(response: Response, source: string) {
   }
 }
 
-async function readAllRecords(env: Env, token: string) {
+async function readWorkshopRecords(env: Env, token: string, workshopId: string) {
   const records: Array<{ fields: Record<string, unknown> }> = [];
   const appToken = env.LARK_APP_TOKEN.trim();
   const tableId = env.LARK_TABLE_ID.trim();
   let pageToken = '';
   for (let page = 0; page < 20; page++) {
-    const url = new URL(`https://open.larksuite.com/open-apis/bitable/v1/apps/${encodeURIComponent(appToken)}/tables/${encodeURIComponent(tableId)}/records`);
+    const url = new URL(`https://open.larksuite.com/open-apis/bitable/v1/apps/${encodeURIComponent(appToken)}/tables/${encodeURIComponent(tableId)}/records/search`);
     url.searchParams.set('page_size', '500');
     if (pageToken) url.searchParams.set('page_token', pageToken);
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    // Filtering in Lark keeps the sync working however large the whole table grows.
+    // "contains" tolerates stray spaces; the caller still requires an exact match.
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ filter: { conjunction: 'and', conditions: [
+        { field_name: FIELD_NAMES.workshop, operator: 'contains', value: [workshopId] },
+      ] } }),
+    });
     const payload = await larkJson(response, 'Lark records API') as { code?: number; msg?: string; data?: { items?: Array<{ fields: Record<string, unknown> }>; has_more?: boolean; page_token?: string } };
     if (!response.ok || payload.code !== 0) throw new Error(`Lark API lỗi (${payload.code ?? response.status}): ${payload.msg || response.statusText || 'Không rõ nguyên nhân.'}`);
     const data = payload.data;
@@ -73,7 +87,6 @@ async function readAllRecords(env: Env, token: string) {
     if (!data.page_token || data.page_token === pageToken) throw new Error('Lark phân trang không hợp lệ.');
     pageToken = data.page_token;
   }
-  // shortcut: reads at most 10,000 rows, add server-side Lark filtering if the Base grows beyond this.
   throw new Error('Workshop vượt quá giới hạn đồng bộ 10.000 bản ghi.');
 }
 
@@ -103,7 +116,7 @@ export default {
       });
       const tokenPayload = await larkJson(tokenResponse, 'Lark auth API') as { code?: number; msg?: string; tenant_access_token?: string };
       if (!tokenResponse.ok || tokenPayload.code !== 0 || !tokenPayload.tenant_access_token) throw new Error(`Lark xác thực thất bại (${tokenPayload.code ?? tokenResponse.status}): ${tokenPayload.msg || tokenResponse.statusText || 'Kiểm tra APP_ID và APP-SECRET.'}`);
-      const records = await readAllRecords(env, tokenPayload.tenant_access_token);
+      const records = await readWorkshopRecords(env, tokenPayload.tenant_access_token, workshopId);
       const matching = records.filter(({ fields }) => fieldText(fields, 'workshop') === workshopId);
       return json({ workshopId, records: matching.map(({ fields }) => ({
         phone: fieldText(fields, 'phone'),
@@ -111,7 +124,9 @@ export default {
         name: fieldText(fields, 'name'),
       })) }, 200, origin);
     } catch (error) {
-      return json({ error: error instanceof Error ? error.message : 'Không thể đồng bộ dữ liệu.' }, 502, origin);
+      const message = error instanceof Error ? error.message : 'Không thể đồng bộ dữ liệu.';
+      console.error('Lark import failed:', message, { appId: env.APP_ID, baseToken: env.LARK_APP_TOKEN, tableId: env.LARK_TABLE_ID });
+      return json({ error: message }, 502, origin);
     }
   },
 };

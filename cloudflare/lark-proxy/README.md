@@ -12,7 +12,7 @@ Set these Worker secrets with `wrangler secret put <NAME>`:
 - `LARK_TABLE_ID`
 - `PROXY_ACCESS_KEY` (a long random value shared with draw operators)
 
-Field IDs are configured from the supplied Base schema: workshop `fld3Z7MnaB`, name `fldtDlmW1w`, phone `fldlRDbj9a`, student ID `fldv64kybI`.
+Field IDs are configured from the supplied Base schema: workshop `fldjSiDPAQ`, name `fld84OqEVA`, phone `fldykm5Qfw`, student ID `fldj3vPov5`.
 `ALLOWED_ORIGIN` allows the two Lucky Draw custom domains and `http://localhost:3000` / `http://127.0.0.1:3000` for local development.
 
 The Lark app needs read access to the configured Base and table. Deploy this directory with Wrangler after setting the secrets.

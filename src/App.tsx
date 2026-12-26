@@ -867,7 +867,10 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
         setShowDuplicateOnly(false);
         try {
             const response = await fetch(endpoint, { headers: { Authorization: `Bearer ${larkAccessKey.trim()}` } });
-            if (!response.ok) throw new Error(`Proxy trả về lỗi ${response.status}.`);
+            if (!response.ok) {
+                const detail = await response.json().then(body => body?.error, () => '');
+                throw new Error(`Proxy trả về lỗi ${response.status}. ${detail || ''}`.trim());
+            }
             const payload = await response.json();
             if (payload.workshopId && String(payload.workshopId) !== sessionId.trim()) throw new Error('Mã workshop trả về không khớp mã phiên.');
             if (!Array.isArray(payload.records)) throw new Error('Proxy cần trả về mảng records.');

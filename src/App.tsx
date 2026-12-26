@@ -1508,9 +1508,9 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                 </div>
             </div>
 
-            <div className="flex-grow flex items-center justify-center p-4 relative w-full h-full">
+            <div className={`flex-grow min-h-0 flex items-center justify-center px-4 pb-4 relative w-full h-full ${activeTab === 'settings' ? 'pt-[72px]' : 'pt-4'}`}>
                 {/* Settings View */}
-                <div className={`settings-theme w-full max-w-5xl h-[85vh] overflow-y-auto glass-panel rounded-3xl p-8 flex flex-col gap-6 relative z-10 animate-fade-in ${activeTab === 'settings' ? 'block' : 'hidden'}`}>
+                <div className={`settings-theme w-full h-full overflow-y-auto glass-panel rounded-3xl p-8 pb-24 flex flex-col gap-6 relative z-10 animate-fade-in ${activeTab === 'settings' ? 'block' : 'hidden'}`}>
                     <div className="flex items-center justify-between border-b border-gray-200 pb-4">
                         <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
                             <i className="fa-solid fa-sliders text-red-600"></i> Thiết lập sự kiện
@@ -1531,7 +1531,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 flex-none overflow-visible">
                         <div className="flex flex-col gap-4 h-auto overflow-visible pr-2">
-                            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 xl:columns-2 xl:gap-4 xl:*:break-inside-avoid">
                                 <label className="block text-sm font-semibold text-gray-700 mb-2">1. Cấu hình chung:</label>
                                 <div className="flex items-center justify-between mb-3">
                                     <span className="text-sm text-gray-600">Loại bỏ người đã thắng?</span>
@@ -1717,7 +1717,7 @@ const ControlView = ({ offline = false, sessionId = '' }: { offline?: boolean; s
                             </div>
                             {showDataTable ? (
                                 <>
-                            <div className="h-[min(55vh,520px)] min-h-0 overflow-y-auto rounded-xl border border-gray-300 bg-white/50 shadow-inner">
+                            <div className="h-[max(320px,calc(100vh-430px))] min-h-0 overflow-y-auto rounded-xl border border-gray-300 bg-white/50 shadow-inner">
                                 <table className="w-full text-xs">
                                     <thead className="sticky top-0 z-10 bg-gray-100/95 text-left text-[11px] uppercase text-gray-500">
                                         <tr>

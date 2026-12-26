@@ -34,7 +34,7 @@ const confettiColors = (color: string) => [color, '#ffd166', '#ffffff'];
 
 const BrandBadge = () => (
     <div className="vhws-stage-brand" aria-label="LuckyDraw">
-        <img src="/brand/vhws-mark-white.svg" alt="" />
+        <img src="/brand/luckydraw-icon.png" alt="" />
         <span>LuckyDraw</span>
     </div>
 );
@@ -1945,7 +1945,7 @@ const SessionGate = ({ onEnter }: { onEnter: (code: string) => void }) => {
     };
     return <main className="min-h-screen flex items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,#2a0202_0%,#120000_55%,#000000_100%)] p-6 text-white">
         <section className="w-full max-w-md rounded-3xl border border-white/15 bg-black/40 p-8 text-white shadow-2xl backdrop-blur-md">
-            <div className="vhws-gate-lockup"><img src="/brand/vhws-mark-white.svg" alt="" /><h1>LuckyDraw</h1></div>
+            <div className="vhws-gate-lockup"><img src="/brand/luckydraw-icon.png" alt="" /><h1>LuckyDraw</h1></div>
             <p className="mt-2 text-white/70">Tạo phiên riêng hoặc nhập mã để tham gia.</p>
             {!mode ? <div className="mt-7 grid gap-3">
                 <button onClick={() => setMode('create')} className="rounded-xl bg-red-700 px-5 py-3 font-bold text-white">Tạo phiên quay số</button>
